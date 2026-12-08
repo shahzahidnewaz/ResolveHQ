@@ -23,9 +23,8 @@ export const auth = betterAuth({
   },
 
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24, // extend the expiry at most once a day
-    // Every request reads the session row from Postgres, so revoking or banning takes effect immediately.
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
     cookieCache: { enabled: false },
   },
 

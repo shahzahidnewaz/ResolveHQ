@@ -21,6 +21,7 @@
     "no-console": "off",
     "typescript/no-explicit-any": "warn",
     "typescript/no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
-    "unicorn/prefer-node-protocol": "error"
+    "unicorn/prefer-node-protocol": "error",
+    "oxc/no-async-endpoint-handlers": "off"
   }
 }

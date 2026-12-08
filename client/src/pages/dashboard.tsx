@@ -65,15 +65,14 @@ export function DashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Project setup</CardTitle>
+          <CardTitle>Getting started</CardTitle>
           <CardDescription>
-            Phase 1 of the implementation plan: the app runs, CI passes, and the README explains how
-            to start it.
+            Your account is ready. Ticket management, email intake and AI classification arrive in
+            the phases that follow.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
-          Authentication, ticket management, email intake and AI classification land in the phases
-          that follow.
+          Administrators can create and manage team accounts from the Users page.
         </CardContent>
       </Card>
     </div>

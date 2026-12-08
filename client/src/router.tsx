@@ -3,6 +3,7 @@ import { getSessionUser } from './lib/auth-client.ts';
 import { AppLayout } from './components/app-layout.tsx';
 import { DashboardPage } from './pages/dashboard.tsx';
 import { LoginPage } from './pages/login.tsx';
+import { AdminUsersPage } from './pages/admin-users.tsx';
 
 export const router = createBrowserRouter([
   {
@@ -14,7 +15,19 @@ export const router = createBrowserRouter([
     path: '/',
     Component: AppLayout,
     loader: async () => (await getSessionUser()) ?? redirect('/login'),
-    children: [{ index: true, Component: DashboardPage }],
+    children: [
+      { index: true, Component: DashboardPage },
+      {
+        path: 'admin/users',
+        Component: AdminUsersPage,
+        loader: async () => {
+          const user = await getSessionUser();
+          if (!user) throw redirect('/login');
+          if (user.role !== 'admin') throw redirect('/');
+          return null;
+        },
+      },
+    ],
   },
   {
     path: '*',
