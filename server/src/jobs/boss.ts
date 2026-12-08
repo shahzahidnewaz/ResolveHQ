@@ -1,6 +1,7 @@
 import { PgBoss } from 'pg-boss';
 import { env } from '../config/env.ts';
 import { logger } from '../config/logger.ts';
+import { registerSendEmailWorker } from './send-email.ts';
 
 export const JOB_QUEUES = {
   classifyTicket: 'classify-ticket',
@@ -28,6 +29,12 @@ export function createBoss(options: BossOptions = {}): PgBoss {
 
 let boss: PgBoss | null = null;
 
+export async function ensureQueues(instance: PgBoss): Promise<void> {
+  for (const queue of Object.values(JOB_QUEUES)) {
+    await instance.createQueue(queue);
+  }
+}
+
 export async function startBoss(): Promise<PgBoss> {
   if (boss) return boss;
 
@@ -38,6 +45,10 @@ export async function startBoss(): Promise<PgBoss> {
   });
 
   await boss.start();
+
+  await ensureQueues(boss);
+
+  registerSendEmailWorker(boss);
 
   logger.info('pg-boss started', { schema: PGBOSS_SCHEMA });
   return boss;
@@ -52,4 +63,8 @@ export async function stopBoss(): Promise<void> {
 export function getBoss(): PgBoss {
   if (!boss) throw new Error('pg-boss has not been started');
   return boss;
+}
+
+export function hasBoss(): boolean {
+  return boss !== null;
 }

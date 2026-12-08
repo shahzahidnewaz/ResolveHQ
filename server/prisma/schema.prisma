@@ -103,6 +103,7 @@ model Ticket {
   studentName  String?
 
   postmarkMessageId String?  @unique
+  rfcMessageId      String?
   threadKey         String?
 
   // The category shown and filtered on is the agent's choice (assignedCategory),
@@ -145,11 +146,13 @@ model Message {
   createdAt DateTime @default(now())
 
   postmarkMessageId String?
+  rfcMessageId      String?
   inReplyTo         String?
   referencesHeader  String?
 
   @@index([ticketId])
   @@index([postmarkMessageId])
+  @@index([rfcMessageId])
   @@map("messages")
 }
 

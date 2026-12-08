@@ -57,7 +57,7 @@ test.describe('ticket list and detail', () => {
     await page.getByRole('link', { name: subject }).click();
     await expect(page).toHaveURL(/\/tickets\/[^/]+$/);
     await expect(page.getByRole('heading', { name: subject })).toBeVisible();
-    await expect(page.getByText('Conversation')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Conversation' })).toBeVisible();
   });
 
   test('filtering by status narrows the list', async ({ page, request }) => {
@@ -126,6 +126,36 @@ test.describe('ticket list and detail', () => {
 
     await page.getByLabel('Category').selectOption('RefundRequest');
     await expect(page.getByLabel('Category')).toHaveValue('RefundRequest', { timeout: 10_000 });
+  });
+
+  test('an agent replies to a ticket from the detail page', async ({ page, request }) => {
+    const subject = `e2e reply ${Date.now()}`;
+    const created = await createTicket(request, apiCookie, subject, 'GeneralQuestion');
+
+    await signIn(page);
+    await page.goto(`/tickets/${created.ticket.id}`);
+
+    await expect(page.getByRole('heading', { name: subject })).toBeVisible();
+
+    const replyText = `Reply body ${Date.now()}`;
+    await page.getByLabel('Message').fill(replyText);
+    await page.getByRole('button', { name: 'Send reply' }).click();
+
+    await expect(page.getByText('Reply queued for sending.')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(replyText)).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('the send reply button is disabled until a message is written', async ({ page, request }) => {
+    const subject = `e2e reply empty ${Date.now()}`;
+    const created = await createTicket(request, apiCookie, subject, 'GeneralQuestion');
+
+    await signIn(page);
+    await page.goto(`/tickets/${created.ticket.id}`);
+
+    await expect(page.getByRole('button', { name: 'Send reply' })).toBeDisabled();
+
+    await page.getByLabel('Message').fill('Now there is a body');
+    await expect(page.getByRole('button', { name: 'Send reply' })).toBeEnabled();
   });
 
   test('an anonymous visitor is sent to the sign-in page', async ({ page }) => {

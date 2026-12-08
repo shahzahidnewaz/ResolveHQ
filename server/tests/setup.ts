@@ -7,3 +7,10 @@ process.env.LOG_LEVEL ??= 'error';
 process.env.CORS_ORIGIN = 'http://localhost:5173';
 
 process.env.BETTER_AUTH_FORCE_ORIGIN_CHECK = 'true';
+
+process.env.POSTMARK_INBOUND_USERNAME ??= 'inbound-user';
+process.env.POSTMARK_INBOUND_PASSWORD ??= 'inbound-password';
+
+process.env.POSTMARK_SERVER_TOKEN = '';
+process.env.POSTMARK_FROM_EMAIL ??= 'support@example.com';
+process.env.POSTMARK_REPLY_TO ??= 'support@example.com';

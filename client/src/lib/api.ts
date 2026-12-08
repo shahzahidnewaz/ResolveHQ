@@ -154,6 +154,15 @@ export const ticketsApi = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+
+  reply: (ticketId: string, body: { body: string; status?: TicketStatus }) =>
+    request<{ messageId: string; status: string }>(
+      `/api/tickets/${encodeURIComponent(ticketId)}/reply`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
 };
 
 export type ManagedUser = {

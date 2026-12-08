@@ -7,6 +7,8 @@ import {
   TicketCategory,
   TicketStatus,
 } from '../../generated/prisma/enums.ts';
+import { getBoss, hasBoss } from '../../jobs/boss.ts';
+import { queueSendEmail } from '../../jobs/send-email.ts';
 import type { Prisma, Ticket } from '../../generated/prisma/client.ts';
 
 export const ticketsRouter: Router = Router();
@@ -52,6 +54,11 @@ const updateBodySchema = z
       body.assignedToId !== undefined,
     { message: 'Provide a status, a category or an assignee to update' },
   );
+
+const replyBodySchema = z.object({
+  body: z.string().trim().min(1).max(20_000),
+  status: z.enum(TICKET_STATUSES).optional(),
+});
 
 export type TicketSummary = {
   id: string;
@@ -281,6 +288,62 @@ ticketsRouter.patch('/:ticketId', async (req, res, next) => {
     });
 
     res.json({ ticket: toTicketSummary(updated as TicketWithAssignee) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+ticketsRouter.post('/:ticketId/reply', async (req, res, next) => {
+  try {
+    const { ticketId } = ticketIdSchema.parse(req.params);
+    const body = replyBodySchema.parse(req.body);
+
+    const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!existing) {
+      throw AppError.notFound(`Ticket ${ticketId} does not exist`);
+    }
+
+    if (!hasBoss()) {
+      throw AppError.serviceUnavailable('The mail queue is not available, try again shortly');
+    }
+
+    const message = await prisma.message.create({
+      data: {
+        ticketId,
+        direction: 'outbound',
+        body: body.body,
+        author: req.user?.email ?? null,
+      },
+      select: { id: true },
+    });
+
+    await queueSendEmail(getBoss(), {
+      ticketId,
+      messageId: message.id,
+      to: existing.studentEmail,
+      subject: existing.subject.startsWith('Re:')
+        ? existing.subject
+        : `Re: ${existing.subject}`,
+      body: body.body,
+    });
+
+    if (body.status !== undefined) {
+      await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { status: body.status as Ticket['status'] },
+      });
+    }
+
+    await prisma.ticketEvent.create({
+      data: {
+        ticketId,
+        actorId: req.user?.id ?? null,
+        type: 'reply.queued',
+        metadata: { messageId: message.id },
+      },
+    });
+
+    res.status(202).json({ messageId: message.id, status: 'queued' });
   } catch (error) {
     next(error);
   }

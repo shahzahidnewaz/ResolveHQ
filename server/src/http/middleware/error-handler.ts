@@ -9,6 +9,13 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 };
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({
+      error: { code: 'validation_error', message: 'The request body is not valid JSON' },
+    });
+    return;
+  }
+
   if (err instanceof ZodError) {
     const { formErrors, fieldErrors } = z.flattenError(err);
     res.status(400).json({

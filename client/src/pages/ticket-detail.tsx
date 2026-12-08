@@ -9,7 +9,9 @@ import {
   type TicketStatus,
 } from '../lib/api.ts';
 import { Badge } from '../components/ui/badge.tsx';
+import { Button } from '../components/ui/button.tsx';
 import { Label } from '../components/ui/label.tsx';
+import { Textarea } from '../components/ui/textarea.tsx';
 import {
   Card,
   CardContent,
@@ -22,6 +24,9 @@ export function TicketDetailPage() {
   const { ticketId = '' } = useParams();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState('');
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replySent, setReplySent] = useState(false);
 
   const ticket = useQuery({
     queryKey: ['ticket', ticketId],
@@ -42,6 +47,22 @@ export function TicketDetailPage() {
     },
     onError: (cause) => {
       setError(cause instanceof Error ? cause.message : 'Could not update the ticket.');
+    },
+  });
+
+  const reply = useMutation({
+    mutationFn: (body: { body: string; status?: TicketStatus }) =>
+      ticketsApi.reply(ticketId, body),
+    onSuccess: async () => {
+      setReplyError(null);
+      setReplySent(true);
+      setReplyBody('');
+      await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
+      await queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    },
+    onError: (cause) => {
+      setReplySent(false);
+      setReplyError(cause instanceof Error ? cause.message : 'Could not send the reply.');
     },
   });
 
@@ -200,6 +221,59 @@ export function TicketDetailPage() {
               ))}
             </ul>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Reply</CardTitle>
+          <CardDescription>
+            The reply is emailed to {data.studentEmail} and added to the conversation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (replyBody.trim().length === 0) return;
+              reply.mutate({
+                body: replyBody.trim(),
+                status: data.status === 'Resolved' ? 'Open' : undefined,
+              });
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="reply-body">Message</Label>
+              <Textarea
+                id="reply-body"
+                value={replyBody}
+                placeholder="Write your reply…"
+                onChange={(event) => {
+                  setReplyBody(event.target.value);
+                  setReplySent(false);
+                }}
+              />
+            </div>
+
+            {replyError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {replyError}
+              </p>
+            ) : null}
+
+            {replySent ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                Reply queued for sending.
+              </p>
+            ) : null}
+
+            <div>
+              <Button type="submit" disabled={reply.isPending || replyBody.trim().length === 0}>
+                {reply.isPending ? 'Sending…' : 'Send reply'}
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>

@@ -32,18 +32,18 @@ Nothing is built in this phase, but everything downstream depends on it. Doing t
 
 ## Phase 1: Project setup
 
-- [ ] Initialise the git repository and add `.gitignore`
-- [ ] Create the workspace with `client/` and `server/` folders, both in TypeScript
-- [ ] Add linting and formatting
-- [ ] Scaffold Express with a health check endpoint
-- [ ] Scaffold React with Vite, Tailwind and shadcn/ui
-- [ ] Add Docker Compose with PostgreSQL
-- [ ] Connect Prisma to the database
-- [ ] Add environment variable validation and `.env.example`
-- [ ] Set up Vitest, Supertest and Playwright with one passing test each
-- [ ] Add a GitHub Actions workflow that runs lint, type check and tests
-- [ ] Write a README stub: what the project is, how to run it locally, and a note that it is under active development. **[Risk]** A portfolio project with no README until the final phase is invisible to a reviewer who looks early. Update it in every phase, not just Phase 8.
-- [ ] Install pg-boss and create its schema alongside the Prisma schema. **[Risk]** pg-boss manages its own `pgboss` schema and runs its own migrations, separate from `prisma migrate`. `prisma migrate dev` may try to drop tables it does not know about, and pg-boss **throws on startup** if it finds unapplied schema migrations and the database user lacks schema-mutation privileges. Decide now whether pg-boss owns migrations in dev and prod, and write it down.
+- [x] Initialise the git repository and add `.gitignore`
+- [x] Create the workspace with `client/` and `server/` folders, both in TypeScript
+- [x] Add linting and formatting
+- [x] Scaffold Express with a health check endpoint
+- [x] Scaffold React with Vite, Tailwind and shadcn/ui
+- [x] Add Docker Compose with PostgreSQL
+- [x] Connect Prisma to the database
+- [x] Add environment variable validation and `.env.example`
+- [x] Set up Vitest, Supertest and Playwright with one passing test each
+- [x] Add a GitHub Actions workflow that runs lint, type check and tests
+- [x] Write a README stub: what the project is, how to run it locally, and a note that it is under active development. **[Risk]** A portfolio project with no README until the final phase is invisible to a reviewer who looks early. Update it in every phase, not just Phase 8.
+- [x] Install pg-boss and create its schema alongside the Prisma schema. **[Risk]** pg-boss manages its own `pgboss` schema and runs its own migrations, separate from `prisma migrate`. `prisma migrate dev` may try to drop tables it does not know about, and pg-boss **throws on startup** if it finds unapplied schema migrations and the database user lacks schema-mutation privileges. Decide now whether pg-boss owns migrations in dev and prod, and write it down.
 
 **Done when:** the app runs locally, CI passes, and the README explains how to start it.
 
@@ -51,15 +51,15 @@ Nothing is built in this phase, but everything downstream depends on it. Doing t
 
 ## Phase 2: Authentication and user management
 
-- [ ] Add the user model with Admin and Agent roles
-- [ ] Set up Better Auth with database sessions and disable public sign-up
-- [ ] Seed the admin account from environment variables
-- [ ] Build the login page and logout
-- [ ] Protect API routes and frontend pages
-- [ ] Add admin-only authorisation middleware
-- [ ] Build the API to list, create, edit and deactivate agents
-- [ ] Build the user management page
-- [ ] Test that agents cannot access admin routes or pages
+- [x] Add the user model with Admin and Agent roles
+- [x] Set up Better Auth with database sessions and disable public sign-up
+- [x] Seed the admin account from environment variables
+- [x] Build the login page and logout
+- [x] Protect API routes and frontend pages
+- [x] Add admin-only authorisation middleware
+- [x] Build the API to list, create, edit and deactivate agents
+- [x] Build the user management page
+- [x] Test that agents cannot access admin routes or pages
 
 **Note on roles:** Better Auth's role support may not map cleanly onto a strict Admin/Agent split. If it does not, do not force it — a `role` enum on the Prisma user model with explicit middleware checks is small, fully testable, and arguably a better demonstration of authorisation testing than a framework role system. Decide at the start of this phase and record the choice.
 

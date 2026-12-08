@@ -23,6 +23,8 @@ const envSchema = z.object({
   POSTMARK_SERVER_TOKEN: z.string().optional(),
   POSTMARK_INBOUND_USERNAME: z.string().optional(),
   POSTMARK_INBOUND_PASSWORD: z.string().optional(),
+  POSTMARK_FROM_EMAIL: z.email().optional(),
+  POSTMARK_REPLY_TO: z.email().optional(),
 
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),

@@ -23,5 +23,13 @@
     "typescript/no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
     "unicorn/prefer-node-protocol": "error",
     "oxc/no-async-endpoint-handlers": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["server/src/jobs/send-email.ts"],
+      "rules": {
+        "eslint/no-await-in-loop": "off"
+      }
+    }
+  ]
 }
