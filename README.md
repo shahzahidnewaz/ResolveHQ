@@ -5,7 +5,7 @@ and summarised by Claude, and agents reply from a knowledge base.
 
 **Status: under active development.** This repository currently covers Phase 1 of the
 [implementation plan](implementation-plan.md) — project setup. The database, server-side
-authentication and background job infrastructure are wired up. The CI workflow has not run yet. Ticket
+authentication and background job infrastructure are wired up. CI runs on every push and pull request to `main`. Ticket
 management, email intake and AI features land in the following phases.
 
 ## Stack

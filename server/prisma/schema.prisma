@@ -96,7 +96,6 @@ model Ticket {
   id        String   @id @default(cuid())
   subject   String
   status    TicketStatus   @default(Open)
-  category  TicketCategory?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -106,6 +105,8 @@ model Ticket {
   postmarkMessageId String?  @unique
   threadKey         String?
 
+  // The category shown and filtered on is the agent's choice (assignedCategory),
+  // falling back to the AI suggestion (aiCategory) while the agent has not chosen.
   assignedCategory TicketCategory?
   assignedToId     String?
   assignedTo       User?    @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -120,8 +121,8 @@ model Ticket {
   suggestions ReplySuggestion[]
 
   @@index([status])
-  @@index([category])
   @@index([assignedCategory])
+  @@index([aiCategory])
   @@index([assignedToId])
   @@index([threadKey])
   @@index([createdAt])

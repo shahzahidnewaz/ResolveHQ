@@ -57,11 +57,8 @@ Postgres: `bun run db:up` (Docker), or `bun run postgres:start` inside `server/`
 
 - Agents approve every AI reply before it is sent.
 - An agent's category choice (`assignedCategory`) is never overwritten by AI, which writes `aiCategory`.
+- A ticket's category for display and filtering is `assignedCategory`, falling back to `aiCategory` when it is null. Don't add a third category field.
 - Validate AI output before saving it. Treat email content as untrusted, both as HTML and as prompt input.
 - Redact personal data before calling the Claude API and never log message bodies, names or email addresses.
 - Mock Claude in automated tests.
 - The inbound Postmark webhook uses HTTP Basic Auth and deduplicates on `MessageID`.
-
-## Known gaps
-
-- `Ticket.category` overlaps with `assignedCategory` and `aiCategory`. Settle which is used before building ticket filtering.
