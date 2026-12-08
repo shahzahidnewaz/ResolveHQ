@@ -1,12 +1,3 @@
-// Local development database launcher.
-//
-// This machine has no Docker Desktop and no system Postgres, so the local
-// database runs from the `embedded-postgres` binary distribution. It is a
-// real PostgreSQL server (initdb + postgres), not an emulator, so Prisma
-// migrations, pg-boss and pgvector all behave exactly as they do in
-// production. Docker Compose remains the documented setup for CI.
-//
-//   bun run scripts/postgres.ts start|stop|status
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -116,9 +107,6 @@ async function start(): Promise<void> {
   console.log(`Postgres ready on localhost:${PORT} (database "${DB_NAME}")`);
 }
 
-// The embedded binary distribution ships only the server binaries
-// (postgres, pg_ctl) — no client tools — so this uses the `pg` client that is
-// already a dependency of @prisma/adapter-pg.
 async function ensureDatabase(): Promise<void> {
   const { Client } = await import('pg');
   const client = new Client({

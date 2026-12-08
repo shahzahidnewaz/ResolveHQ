@@ -7,7 +7,6 @@ import './styles/index.css';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // v5 renamed `cacheTime` to `gcTime`.
       gcTime: 5 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,

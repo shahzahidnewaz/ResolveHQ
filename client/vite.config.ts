@@ -3,8 +3,6 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => {
-  // `.env` files are not in `process.env` while the config is evaluated, so
-  // loadEnv is needed for anything the config itself depends on.
   const env = loadEnv(mode, process.cwd(), '');
 
   return {

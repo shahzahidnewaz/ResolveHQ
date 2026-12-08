@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-// Parsed once at startup so a missing or malformed variable fails loudly at
-// boot rather than at the first request that needs it.
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -12,11 +10,12 @@ const envSchema = z.object({
     message: 'DATABASE_URL must be a postgres:// connection string',
   }),
 
-  // Comma-separated list of allowed browser origins.
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
   BETTER_AUTH_URL: z.url().default('http://localhost:3000'),
+
+  BETTER_AUTH_FORCE_ORIGIN_CHECK: z.enum(['true', 'false']).optional(),
 
   SEED_ADMIN_EMAIL: z.email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
@@ -33,11 +32,18 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-// In test mode we fall back to defaults so unit tests can run without a
-// populated .env file, but the required secrets still have to be present in
-// CI where they are provided as real variables.
+const TEST_DEFAULTS = {
+  DATABASE_URL: 'postgres://resolvehq:resolvehq@localhost:5432/resolvehq',
+  BETTER_AUTH_SECRET: 'test-secret-value-that-is-at-least-32-chars-long',
+  BETTER_AUTH_URL: 'http://localhost:3000',
+} as const;
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  const isTest = source.NODE_ENV === 'test';
+
+  const parsed = envSchema.safeParse(
+    isTest ? { ...TEST_DEFAULTS, ...source } : source,
+  );
 
   if (!parsed.success) {
     const issues = parsed.error.issues

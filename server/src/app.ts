@@ -2,11 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { toNodeHandler } from 'better-auth/node';
-import { env } from './config/env.ts';
 import { auth } from './auth/auth.ts';
 import { healthRouter } from './http/routes/health.ts';
 import { errorHandler, notFoundHandler } from './http/middleware/error-handler.ts';
 import { logger } from './config/logger.ts';
+import { allowedOrigins } from './config/origins.ts';
 
 export function createApp() {
   const app = express();
@@ -20,20 +20,13 @@ export function createApp() {
     }),
   );
 
-  const origins = env.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
   app.use(
     cors({
-      origin: origins,
+      origin: allowedOrigins,
       credentials: true,
     }),
   );
 
-  // Better Auth's handler must be registered BEFORE express.json(), otherwise
-  // the body parser consumes the request stream and authentication breaks.
-  // Express 5 wildcard syntax: `*splat`, not `*`.
   app.all('/api/auth/*splat', toNodeHandler(auth));
 
   app.use(express.json({ limit: '1mb' }));

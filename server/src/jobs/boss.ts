@@ -2,14 +2,6 @@ import { PgBoss } from 'pg-boss';
 import { env } from '../config/env.ts';
 import { logger } from '../config/logger.ts';
 
-// Decision recorded during Phase 1: pg-boss owns the `pgboss` schema in both
-// dev and production. Prisma never models those tables, so `prisma migrate`
-// cannot drop them.
-//
-// In production the schema is applied as a deploy step (`bun run
-// jobs:migrate`) before the app starts, and the app process is created with
-// `migrate: false` — otherwise pg-boss throws on startup when it finds pending
-// schema migrations and the database user lacks schema-mutation privileges.
 export const JOB_QUEUES = {
   classifyTicket: 'classify-ticket',
   sendEmail: 'send-email',
@@ -18,9 +10,8 @@ export const JOB_QUEUES = {
 export const PGBOSS_SCHEMA = 'pgboss';
 
 export interface BossOptions {
-  /** Allow pg-boss to create and migrate its own schema. */
   migrate?: boolean;
-  /** Allow pg-boss to create the schema if it does not exist. */
+
   createSchema?: boolean;
 }
 

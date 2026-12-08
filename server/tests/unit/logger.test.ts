@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { redact } from '../../src/config/logger.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { logger, redact } from '../../src/config/logger.ts';
 
 describe('log redaction', () => {
   it('masks email addresses in string values', () => {
@@ -67,9 +67,77 @@ describe('log redaction', () => {
     expect(result.self).toBe('[circular]');
   });
 
+  it('does not mistake a repeated reference for a cycle', () => {
+    const shared = { note: 'hello' };
+
+    const result = redact({ a: shared, b: shared });
+
+    expect(result).toEqual({ a: { note: 'hello' }, b: { note: 'hello' } });
+  });
+
+  it('does not mistake a repeated reference inside an array for a cycle', () => {
+    const item = { x: 1 };
+
+    const result = redact({ list: [item, item] });
+
+    expect(result).toEqual({ list: [{ x: 1 }, { x: 1 }] });
+  });
+
+  it('still detects a cycle nested below a repeated reference', () => {
+    const shared = { note: 'hello' };
+    const circular: Record<string, unknown> = { shared };
+    circular.self = circular;
+
+    const result = redact({ a: shared, b: shared, c: circular }) as Record<string, unknown>;
+
+    expect(result).toEqual({
+      a: { note: 'hello' },
+      b: { note: 'hello' },
+      c: { shared: { note: 'hello' }, self: '[circular]' },
+    });
+  });
+
   it('leaves non-string scalars untouched', () => {
     const result = redact({ count: 3, active: true, missing: null });
 
     expect(result).toEqual({ count: 3, active: true, missing: null });
+  });
+});
+
+describe('logger output', () => {
+  it('redacts email addresses in the message string', () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+
+    try {
+      logger.error('inbound mail from alice.student@example.com');
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(lines).toHaveLength(1);
+    const line = lines[0]!;
+    const record = JSON.parse(line);
+    expect(record.message).toBe('inbound mail from [redacted]');
+    expect(line).not.toContain('alice.student@example.com');
+  });
+
+  it('redacts email addresses in the message and the context together', () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+
+    try {
+      logger.error('ticket from bob@example.com', { note: 'also carol@example.com' });
+    } finally {
+      spy.mockRestore();
+    }
+
+    const record = JSON.parse(lines[0]!);
+    expect(record.message).toBe('ticket from [redacted]');
+    expect(record.note).toBe('also [redacted]');
   });
 });

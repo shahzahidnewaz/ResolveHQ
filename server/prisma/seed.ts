@@ -1,14 +1,3 @@
-// Seed the database with an admin account and sample tickets.
-//
-// The admin is created from environment variables (SEED_ADMIN_EMAIL /
-// SEED_ADMIN_PASSWORD) so no credentials live in the repository. Sample
-// tickets are only created in development.
-//
-// The credential account is created through Better Auth's own admin API
-// rather than by writing rows directly. Better Auth links a credential
-// account with `accountId` set to the **user id** (not the email), and using
-// its API guarantees the password hash and account shape match what the
-// sign-in route expects.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, TicketCategory, TicketStatus } from '../src/generated/prisma/client.ts';
@@ -58,8 +47,6 @@ async function seedAdmin() {
     return;
   }
 
-  // Better Auth's admin plugin creates the user and links the credential
-  // account with the correct shape.
   const { auth } = await import('../src/auth/auth.ts');
 
   const created = await auth.api.createUser({

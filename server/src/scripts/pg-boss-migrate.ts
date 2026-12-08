@@ -1,11 +1,3 @@
-// Apply the pg-boss schema.
-//
-// pg-boss manages its own `pgboss` schema and runs its own migrations,
-// separate from `prisma migrate`. Running this as an explicit deploy step
-// means the application process does not need schema-mutation privileges,
-// and pg-boss will not throw on startup when it finds pending migrations.
-//
-//   bun run src/scripts/pg-boss-migrate.ts
 import { logger } from '../config/logger.ts';
 import { createBoss, PGBOSS_SCHEMA } from '../jobs/boss.ts';
 

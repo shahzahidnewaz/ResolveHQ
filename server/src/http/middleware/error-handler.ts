@@ -7,8 +7,6 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(AppError.notFound(`Route ${req.method} ${req.path} does not exist`));
 };
 
-// Express 5 forwards rejected promises from async handlers automatically, so
-// this catches both thrown errors and rejected promises.
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
     const { formErrors, fieldErrors } = z.flattenError(err);

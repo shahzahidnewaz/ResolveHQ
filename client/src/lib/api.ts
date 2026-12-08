@@ -1,7 +1,3 @@
-// All requests go to `/api/*` on the same origin; the Vite dev server proxies
-// that prefix to the Express backend, so no CORS preflight is needed in
-// development and no base URL is baked into the bundle.
-
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;

@@ -46,7 +46,10 @@ Postgres: `bun run db:up` (Docker), or `bun run postgres:start` inside `server/`
 - The Better Auth handler must stay registered before `express.json()`.
 - The Prisma client is generated into `server/src/generated/`. Don't edit or commit it. The datasource URL is in `server/prisma.config.ts`.
 - pg-boss owns the `pgboss` schema. Don't model its tables in Prisma.
-- Roles are the strings `admin` and `agent`. Protect routes with `requireAuth`, then `requireRole`.
+- Roles are the strings `admin` and `agent`, defined in `server/src/auth/roles.ts`. Protect routes with `requireAuth`, then `requireRole`.
+- A user with no role, or a role the app does not recognise, is denied by `requireRole`. Don't map an unknown role to a default.
+- Browser origins come from `CORS_ORIGIN` and are shared by the CORS middleware and Better Auth's `trustedOrigins`, via `server/src/config/origins.ts`. Keep them in one place: they drift silently otherwise.
+- Better Auth disables its origin check when `NODE_ENV` is `test`. The test suite sets `BETTER_AUTH_FORCE_ORIGIN_CHECK=true` to turn it back on, so origin handling is actually covered.
 - Public sign-up stays disabled.
 - Deactivate a user by banning them through the admin plugin.
 
@@ -61,5 +64,4 @@ Postgres: `bun run db:up` (Docker), or `bun run postgres:start` inside `server/`
 
 ## Known gaps
 
-- Better Auth has no `trustedOrigins` setting, so sign-in from the client on :5173 is likely to be rejected. Check this when building the login page.
 - `Ticket.category` overlaps with `assignedCategory` and `aiCategory`. Settle which is used before building ticket filtering.

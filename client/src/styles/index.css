@@ -1,9 +1,5 @@
 @import 'tailwindcss';
 
-/*
- * Tailwind v4 is CSS-first: there is no tailwind.config.js, and theme
- * customisation lives here in `@theme`.
- */
 @theme {
   --color-background: oklch(1 0 0);
   --color-foreground: oklch(0.145 0 0);

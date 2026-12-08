@@ -3,13 +3,15 @@ import { admin } from 'better-auth/plugins';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from '../db/prisma.ts';
 import { env } from '../config/env.ts';
+import { allowedOrigins } from '../config/origins.ts';
+import { pluginRoles } from './roles.ts';
 
-// Public sign-up is disabled: the admin account is seeded from the
-// environment and admins create agent accounts via the admin API.
 export const auth = betterAuth({
   appName: 'ResolveHQ',
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+
+  trustedOrigins: allowedOrigins,
 
   database: prismaAdapter(prisma, {
     provider: 'postgresql',
@@ -20,10 +22,17 @@ export const auth = betterAuth({
     disableSignUp: true,
   },
 
+  advanced: {
+    disableOriginCheck: env.BETTER_AUTH_FORCE_ORIGIN_CHECK
+      ? false
+      : undefined,
+  },
+
   plugins: [
     admin({
       defaultRole: 'agent',
       adminRoles: ['admin'],
+      roles: pluginRoles,
     }),
   ],
 });

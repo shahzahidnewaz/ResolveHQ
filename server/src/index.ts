@@ -4,7 +4,6 @@ import { logger } from './config/logger.ts';
 import { prisma } from './db/prisma.ts';
 import { startBoss, stopBoss } from './jobs/boss.ts';
 
-// Start the queue before accepting traffic, so a request can always enqueue.
 try {
   await startBoss();
 } catch (error) {
@@ -35,7 +34,7 @@ async function shutdown(signal: string) {
     await prisma.$disconnect();
     process.exit(0);
   });
-  // Do not hang forever if a connection refuses to close.
+
   setTimeout(() => process.exit(1), 40_000).unref();
 }
 

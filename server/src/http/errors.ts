@@ -1,5 +1,3 @@
-// Anything thrown that is not an AppError is reported as a 500 without
-// leaking internals to the client.
 export class AppError extends Error {
   readonly status: number;
   readonly code: string;
