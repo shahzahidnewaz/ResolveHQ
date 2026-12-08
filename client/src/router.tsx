@@ -13,6 +13,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/',
+    id: 'app',
     Component: AppLayout,
     loader: async () => (await getSessionUser()) ?? redirect('/login'),
     children: [

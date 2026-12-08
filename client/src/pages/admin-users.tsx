@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { useRouteLoaderData } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, UserPlus } from 'lucide-react';
 import { adminApi, ApiError, type ManagedUser } from '../lib/api.ts';
+import type { SessionUser } from '../lib/auth-client.ts';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Input } from '../components/ui/input.tsx';
@@ -16,6 +18,7 @@ import {
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
+  const currentUser = useRouteLoaderData('app') as SessionUser | undefined;
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +139,7 @@ export function AdminUsersPage() {
                 <UserRow
                   key={user.id}
                   user={user}
+                  isSelf={user.id === currentUser?.id}
                   onChangeRole={(role) => updateUser.mutate({ userId: user.id, role })}
                   onToggleBanned={(banned) => setBanned.mutate({ userId: user.id, banned })}
                 />
@@ -226,17 +230,26 @@ function CreateUserForm({
 
 function UserRow({
   user,
+  isSelf,
   onChangeRole,
   onToggleBanned,
 }: {
   user: ManagedUser;
+  isSelf: boolean;
   onChangeRole: (role: 'admin' | 'agent') => void;
   onToggleBanned: (banned: boolean) => void;
 }) {
+  const roleLocked = isSelf;
+
   return (
     <li className="flex flex-wrap items-center justify-between gap-4 py-4">
       <div className="flex flex-col gap-1">
-        <span className="font-medium">{user.name}</span>
+        <span className="font-medium">
+          {user.name}
+          {isSelf ? (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span>
+          ) : null}
+        </span>
         <span className="text-sm text-muted-foreground">{user.email}</span>
         {user.banned ? (
           <span className="text-sm text-muted-foreground">
@@ -249,8 +262,10 @@ function UserRow({
         <select
           aria-label={`Role for ${user.email}`}
           value={user.role ?? 'agent'}
+          disabled={roleLocked}
+          title={roleLocked ? 'You cannot change your own role' : undefined}
           onChange={(event) => onChangeRole(event.target.value as 'admin' | 'agent')}
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+          className="h-8 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-50"
         >
           <option value="agent">Agent</option>
           <option value="admin">Admin</option>
@@ -258,6 +273,8 @@ function UserRow({
         <Button
           variant="outline"
           size="sm"
+          disabled={isSelf}
+          title={isSelf ? 'You cannot deactivate your own account' : undefined}
           onClick={() => onToggleBanned(!user.banned)}
         >
           {user.banned ? 'Reactivate' : 'Deactivate'}

@@ -5,7 +5,6 @@ const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 
 test.skip(!adminEmail || !adminPassword, 'SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set; run `bun run db:seed`');
 
-const agentEmail = `e2e-agent-${Date.now()}@example.com`;
 const agentPassword = 'e2e-agent-password-123';
 
 async function signIn(page: Page, email: string, password: string) {
@@ -15,7 +14,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-async function createAgent(request: APIRequestContext) {
+async function createAgent(request: APIRequestContext, agentEmail: string) {
   const login = await request.post('/api/auth/sign-in/email', {
     data: { email: adminEmail, password: adminPassword },
   });
@@ -28,8 +27,11 @@ async function createAgent(request: APIRequestContext) {
 }
 
 test.describe('admin user management', () => {
-  test.beforeEach(async ({ request }) => {
-    await createAgent(request);
+  let agentEmail: string;
+
+  test.beforeEach(async ({ request }, workerInfo) => {
+    agentEmail = `e2e-agent-${workerInfo.workerIndex}-${Date.now()}@example.com`;
+    await createAgent(request, agentEmail);
   });
 
   test('an admin reaches the users page and creates an agent', async ({ page }) => {
@@ -58,5 +60,32 @@ test.describe('admin user management', () => {
 
     await page.goto('/admin/users');
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('the admin cannot demote or deactivate their own row', async ({ page }) => {
+    await signIn(page, adminEmail!, adminPassword!);
+    await expect(page.getByTestId('current-user')).toBeVisible();
+
+    await page.goto('/admin/users');
+
+    const ownRow = page.getByRole('listitem').filter({ hasText: adminEmail! });
+    await expect(ownRow).toBeVisible();
+
+    await expect(ownRow.getByLabel(`Role for ${adminEmail}`)).toBeDisabled();
+    await expect(ownRow.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+    await expect(ownRow.getByText('(you)')).toBeVisible();
+  });
+
+  test('another user row keeps its role and deactivate controls', async ({ page }) => {
+    await signIn(page, adminEmail!, adminPassword!);
+    await expect(page.getByTestId('current-user')).toBeVisible();
+
+    await page.goto('/admin/users');
+
+    const otherRow = page.getByRole('listitem').filter({ hasText: agentEmail });
+    await expect(otherRow).toBeVisible();
+
+    await expect(otherRow.getByLabel(`Role for ${agentEmail}`)).toBeEnabled();
+    await expect(otherRow.getByRole('button', { name: 'Deactivate' })).toBeEnabled();
   });
 });

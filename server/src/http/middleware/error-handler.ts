@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z, ZodError } from 'zod';
+import { APIError } from 'better-auth';
 import { AppError } from '../errors.ts';
 import { logger } from '../../config/logger.ts';
 
@@ -19,6 +20,14 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.status).json({
       error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+    });
+    return;
+  }
+
+  if (err instanceof APIError) {
+    const body = err.body as { code?: string; message?: string } | undefined;
+    res.status(err.statusCode).json({
+      error: { code: body?.code ?? 'auth_error', message: body?.message ?? err.message },
     });
     return;
   }

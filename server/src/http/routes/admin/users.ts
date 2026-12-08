@@ -128,7 +128,10 @@ adminUsersRouter.patch('/users/:userId', async (req, res, next) => {
       headers: fromNodeHeaders(req.headers),
     });
 
-    const merged = { ...(updated as unknown as RawUser), role: body.role };
+    const merged = {
+      ...(updated as unknown as RawUser),
+      ...(body.role !== undefined ? { role: body.role } : {}),
+    };
 
     res.json({ user: toManagedUser(merged) });
   } catch (error) {
