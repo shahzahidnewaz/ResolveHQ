@@ -69,16 +69,16 @@ Nothing is built in this phase, but everything downstream depends on it. Doing t
 
 ## Phase 3: Tickets
 
-- [ ] Add ticket and message models with status and category enums
-- [ ] Seed sample tickets
-- [ ] Build the ticket list API with filtering, sorting and pagination
-- [ ] Build the ticket list page, with TanStack Table in **server-side mode**. **[Risk]** TanStack Table defaults to client-side filtering and sorting. Left on the default, filtering looks like it works while silently operating on only the current page, which makes pagination and the API tests disagree.
-- [ ] Build the ticket detail API and page
-- [ ] Allow changing status and category
-- [ ] Allow assigning a ticket to an agent
-- [ ] Write API tests for filtering, sorting and updates
-- [ ] Write end-to-end tests for the list and detail pages
-- [ ] Add a "no results" state to the ticket list, and confirm it appears when filters exclude everything
+- [x] Add ticket and message models with status and category enums
+- [x] Seed sample tickets
+- [x] Build the ticket list API with filtering, sorting and pagination
+- [x] Build the ticket list page, with TanStack Table in **server-side mode**. **[Risk]** TanStack Table defaults to client-side filtering and sorting. Left on the default, filtering looks like it works while silently operating on only the current page, which makes pagination and the API tests disagree.
+- [x] Build the ticket detail API and page
+- [x] Allow changing status and category
+- [x] Allow assigning a ticket to an agent
+- [x] Write API tests for filtering, sorting and updates
+- [x] Write end-to-end tests for the list and detail pages
+- [x] Add a "no results" state to the ticket list, and confirm it appears when filters exclude everything
 
 **Done when:** agents can find, open and update tickets.
 

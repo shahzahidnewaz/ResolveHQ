@@ -4,6 +4,8 @@ import { AppLayout } from './components/app-layout.tsx';
 import { DashboardPage } from './pages/dashboard.tsx';
 import { LoginPage } from './pages/login.tsx';
 import { AdminUsersPage } from './pages/admin-users.tsx';
+import { TicketsPage } from './pages/tickets.tsx';
+import { TicketDetailPage } from './pages/ticket-detail.tsx';
 
 export const router = createBrowserRouter([
   {
@@ -18,6 +20,8 @@ export const router = createBrowserRouter([
     loader: async () => (await getSessionUser()) ?? redirect('/login'),
     children: [
       { index: true, Component: DashboardPage },
+      { path: 'tickets', Component: TicketsPage },
+      { path: 'tickets/:ticketId', Component: TicketDetailPage },
       {
         path: 'admin/users',
         Component: AdminUsersPage,

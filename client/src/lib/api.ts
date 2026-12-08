@@ -59,6 +59,103 @@ export const api = {
   health: () => request<HealthResponse>('/api/health'),
 };
 
+export const TICKET_STATUSES = ['Open', 'Resolved', 'Closed'] as const;
+export const TICKET_CATEGORIES = [
+  'GeneralQuestion',
+  'TechnicalQuestion',
+  'RefundRequest',
+] as const;
+
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+
+export type TicketSummary = {
+  id: string;
+  subject: string;
+  status: TicketStatus;
+  assignedCategory: TicketCategory | null;
+  aiCategory: TicketCategory | null;
+  categoryStatus: string;
+  assignedToId: string | null;
+  assignedToName: string | null;
+  studentEmail: string;
+  studentName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TicketMessage = {
+  id: string;
+  direction: 'inbound' | 'outbound';
+  body: string;
+  author: string | null;
+  createdAt: string;
+};
+
+export type TicketEvent = {
+  id: string;
+  type: string;
+  actorId: string | null;
+  createdAt: string;
+};
+
+export type TicketDetail = TicketSummary & {
+  aiSummary: string | null;
+  summaryStatus: string;
+  messages: TicketMessage[];
+  events: TicketEvent[];
+};
+
+export type TicketListParams = {
+  status?: TicketStatus;
+  category?: TicketCategory;
+  search?: string;
+  assignedTo?: string;
+  unassigned?: boolean;
+  sortBy?: 'createdAt' | 'updatedAt' | 'subject';
+  sortDirection?: 'asc' | 'desc';
+  limit?: number;
+  offset?: number;
+};
+
+export type TicketListResponse = {
+  tickets: TicketSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+  sortBy: string;
+  sortDirection: string;
+};
+
+export const ticketsApi = {
+  list: (params: TicketListParams = {}) => {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    if (params.category) query.set('category', params.category);
+    if (params.search) query.set('search', params.search);
+    if (params.assignedTo) query.set('assignedTo', params.assignedTo);
+    if (params.unassigned) query.set('unassigned', 'true');
+    if (params.sortBy) query.set('sortBy', params.sortBy);
+    if (params.sortDirection) query.set('sortDirection', params.sortDirection);
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
+    if (params.offset !== undefined) query.set('offset', String(params.offset));
+    const suffix = query.toString();
+    return request<TicketListResponse>(`/api/tickets${suffix ? `?${suffix}` : ''}`);
+  },
+
+  get: (ticketId: string) =>
+    request<{ ticket: TicketDetail }>(`/api/tickets/${encodeURIComponent(ticketId)}`),
+
+  update: (
+    ticketId: string,
+    body: { status?: TicketStatus; category?: TicketCategory; assignedToId?: string | null },
+  ) =>
+    request<{ ticket: TicketSummary }>(`/api/tickets/${encodeURIComponent(ticketId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+};
+
 export type ManagedUser = {
   id: string;
   name: string;

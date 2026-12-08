@@ -1,0 +1,207 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  TICKET_CATEGORIES,
+  TICKET_STATUSES,
+  ticketsApi,
+  type TicketCategory,
+  type TicketStatus,
+} from '../lib/api.ts';
+import { Badge } from '../components/ui/badge.tsx';
+import { Label } from '../components/ui/label.tsx';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../components/ui/card.tsx';
+
+export function TicketDetailPage() {
+  const { ticketId = '' } = useParams();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+
+  const ticket = useQuery({
+    queryKey: ['ticket', ticketId],
+    queryFn: () => ticketsApi.get(ticketId),
+    enabled: ticketId !== '',
+  });
+
+  const update = useMutation({
+    mutationFn: (body: {
+      status?: TicketStatus;
+      category?: TicketCategory;
+      assignedToId?: string | null;
+    }) => ticketsApi.update(ticketId, body),
+    onSuccess: async () => {
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
+      await queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    },
+    onError: (cause) => {
+      setError(cause instanceof Error ? cause.message : 'Could not update the ticket.');
+    },
+  });
+
+  if (ticket.isPending) {
+    return <p className="text-sm text-muted-foreground">Loading ticket…</p>;
+  }
+
+  if (ticket.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-destructive" role="alert">
+          Could not load this ticket.
+        </p>
+        <Link to="/tickets" className="text-sm underline-offset-4 hover:underline">
+          Back to tickets
+        </Link>
+      </div>
+    );
+  }
+
+  const data = ticket.data.ticket;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <Link to="/tickets" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            Back to tickets
+          </Link>
+          <h2 className="text-2xl font-semibold tracking-tight">{data.subject}</h2>
+          <p className="text-sm text-muted-foreground">
+            {data.studentName ?? data.studentEmail}
+          </p>
+        </div>
+        <Badge
+          variant={
+            data.status === 'Open' ? 'warning' : data.status === 'Resolved' ? 'success' : 'secondary'
+          }
+        >
+          {data.status}
+        </Badge>
+      </div>
+
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Manage</CardTitle>
+          <CardDescription>Change how this ticket is classified and who owns it.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-end gap-6">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="detail-status">Status</Label>
+              <select
+                id="detail-status"
+                value={data.status}
+                onChange={(event) =>
+                  update.mutate({ status: event.target.value as TicketStatus })
+                }
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {TICKET_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="detail-category">Category</Label>
+              <select
+                id="detail-category"
+                value={data.assignedCategory ?? ''}
+                onChange={(event) =>
+                  update.mutate({ category: event.target.value as TicketCategory })
+                }
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Not set</option>
+                {TICKET_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="detail-assignee">Assigned to</Label>
+              <select
+                id="detail-assignee"
+                value={data.assignedToId ?? ''}
+                onChange={(event) =>
+                  update.mutate({
+                    assignedToId: event.target.value === '' ? null : event.target.value,
+                  })
+                }
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Unassigned</option>
+                {data.assignedToId ? (
+                  <option value={data.assignedToId}>{data.assignedToName ?? 'Assigned'}</option>
+                ) : null}
+              </select>
+            </div>
+
+            {update.isPending ? (
+              <span className="text-sm text-muted-foreground">Saving…</span>
+            ) : null}
+          </div>
+
+          {data.aiSummary ? (
+            <div className="mt-6 flex flex-col gap-2">
+              <Label>AI summary</Label>
+              <p className="rounded-md border border-border p-3 text-sm">{data.aiSummary}</p>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Conversation</CardTitle>
+          <CardDescription>
+            {data.messages.length} message{data.messages.length === 1 ? '' : 's'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {data.messages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No messages yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {data.messages.map((message) => (
+                <li
+                  key={message.id}
+                  className={`flex flex-col gap-1 rounded-lg border p-3 ${
+                    message.direction === 'inbound'
+                      ? 'border-border bg-muted/40'
+                      : 'border-primary/30 bg-primary/5'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="font-medium">
+                      {message.direction === 'inbound' ? 'Student' : 'Agent'}
+                    </span>
+                    <span>{new Date(message.createdAt).toLocaleString()}</span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm">{message.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

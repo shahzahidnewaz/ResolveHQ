@@ -1,0 +1,287 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../../db/prisma.ts';
+import { requireAuth } from '../../auth/middleware.ts';
+import { AppError } from '../errors.ts';
+import {
+  TicketCategory,
+  TicketStatus,
+} from '../../generated/prisma/enums.ts';
+import type { Prisma, Ticket } from '../../generated/prisma/client.ts';
+
+export const ticketsRouter: Router = Router();
+
+ticketsRouter.use(requireAuth);
+
+const TICKET_STATUSES = Object.values(TicketStatus) as [string, ...string[]];
+const TICKET_CATEGORIES = Object.values(TicketCategory) as [string, ...string[]];
+
+const listQuerySchema = z.object({
+  status: z.enum(TICKET_STATUSES).optional(),
+  category: z.enum(TICKET_CATEGORIES).optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  assignedTo: z.string().trim().min(1).optional(),
+  unassigned: z.coerce.boolean().optional(),
+  sortBy: z.enum(['createdAt', 'updatedAt', 'subject']).default('createdAt'),
+  sortDirection: z.enum(['asc', 'desc']).default('desc'),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+const ticketIdSchema = z.object({ ticketId: z.string().trim().min(1) });
+
+const createBodySchema = z.object({
+  subject: z.string().trim().min(1).max(300),
+  studentEmail: z.email(),
+  studentName: z.string().trim().max(200).optional(),
+  body: z.string().trim().min(1).max(20_000).optional(),
+  status: z.enum(TICKET_STATUSES).optional(),
+  assignedCategory: z.enum(TICKET_CATEGORIES).optional(),
+});
+
+const updateBodySchema = z
+  .object({
+    status: z.enum(TICKET_STATUSES).optional(),
+    category: z.enum(TICKET_CATEGORIES).optional(),
+    assignedToId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine(
+    (body) =>
+      body.status !== undefined ||
+      body.category !== undefined ||
+      body.assignedToId !== undefined,
+    { message: 'Provide a status, a category or an assignee to update' },
+  );
+
+export type TicketSummary = {
+  id: string;
+  subject: string;
+  status: string;
+  assignedCategory: string | null;
+  aiCategory: string | null;
+  categoryStatus: string;
+  assignedToId: string | null;
+  assignedToName: string | null;
+  studentEmail: string;
+  studentName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TicketDetail = TicketSummary & {
+  aiSummary: string | null;
+  summaryStatus: string;
+  messages: Array<{
+    id: string;
+    direction: string;
+    body: string;
+    author: string | null;
+    createdAt: string;
+  }>;
+  events: Array<{
+    id: string;
+    type: string;
+    actorId: string | null;
+    createdAt: string;
+  }>;
+};
+
+type TicketWithAssignee = Ticket & {
+  assignedTo: { id: string; name: string } | null;
+};
+
+function toTicketSummary(ticket: TicketWithAssignee): TicketSummary {
+  return {
+    id: ticket.id,
+    subject: ticket.subject,
+    status: ticket.status,
+    assignedCategory: ticket.assignedCategory,
+    aiCategory: ticket.aiCategory,
+    categoryStatus: ticket.categoryStatus,
+    assignedToId: ticket.assignedToId,
+    assignedToName: ticket.assignedTo?.name ?? null,
+    studentEmail: ticket.studentEmail,
+    studentName: ticket.studentName,
+    createdAt: ticket.createdAt.toISOString(),
+    updatedAt: ticket.updatedAt.toISOString(),
+  };
+}
+
+function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereInput {
+  const where: Prisma.TicketWhereInput = {};
+
+  if (query.status) where.status = query.status as Ticket['status'];
+  if (query.assignedTo) where.assignedToId = query.assignedTo;
+  if (query.unassigned) where.assignedToId = null;
+
+  if (query.category) {
+    where.OR = [
+      { assignedCategory: query.category as Ticket['assignedCategory'] },
+      { aiCategory: query.category as Ticket['aiCategory'] },
+    ];
+  }
+
+  if (query.search) {
+    const contains = { contains: query.search, mode: 'insensitive' as const };
+    where.AND = [
+      {
+        OR: [
+          { subject: contains },
+          { studentEmail: contains },
+          { studentName: contains },
+        ],
+      },
+    ];
+  }
+
+  return where;
+}
+
+ticketsRouter.post('/', async (req, res, next) => {
+  try {
+    const body = createBodySchema.parse(req.body);
+
+    const created = await prisma.ticket.create({
+      data: {
+        subject: body.subject,
+        studentEmail: body.studentEmail,
+        studentName: body.studentName ?? null,
+        ...(body.status ? { status: body.status as Ticket['status'] } : {}),
+        ...(body.assignedCategory
+          ? { assignedCategory: body.assignedCategory as Ticket['assignedCategory'] }
+          : {}),
+        ...(body.body
+          ? {
+              messages: {
+                create: {
+                  direction: 'inbound',
+                  body: body.body,
+                  author: body.studentEmail,
+                },
+              },
+            }
+          : {}),
+      },
+      include: { assignedTo: { select: { id: true, name: true } } },
+    });
+
+    res.status(201).json({ ticket: toTicketSummary(created as TicketWithAssignee) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+ticketsRouter.get('/', async (req, res, next) => {
+  try {
+    const query = listQuerySchema.parse(req.query);
+    const where = buildWhere(query);
+
+    const orderBy = {
+      [query.sortBy]: query.sortDirection,
+    } as Prisma.TicketOrderByWithRelationInput;
+
+    const [tickets, total] = await Promise.all([
+      prisma.ticket.findMany({
+        where,
+        orderBy,
+        skip: query.offset,
+        take: query.limit,
+        include: { assignedTo: { select: { id: true, name: true } } },
+      }),
+      prisma.ticket.count({ where }),
+    ]);
+
+    res.json({
+      tickets: tickets.map((ticket) => toTicketSummary(ticket as TicketWithAssignee)),
+      total,
+      limit: query.limit,
+      offset: query.offset,
+      sortBy: query.sortBy,
+      sortDirection: query.sortDirection,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+ticketsRouter.get('/:ticketId', async (req, res, next) => {
+  try {
+    const { ticketId } = ticketIdSchema.parse(req.params);
+
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        messages: { orderBy: { createdAt: 'asc' } },
+        events: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+
+    if (!ticket) {
+      throw AppError.notFound(`Ticket ${ticketId} does not exist`);
+    }
+
+    const detail: TicketDetail = {
+      ...toTicketSummary(ticket as TicketWithAssignee),
+      aiSummary: ticket.aiSummary,
+      summaryStatus: ticket.summaryStatus,
+      messages: ticket.messages.map((message) => ({
+        id: message.id,
+        direction: message.direction,
+        body: message.body,
+        author: message.author,
+        createdAt: message.createdAt.toISOString(),
+      })),
+      events: ticket.events.map((event) => ({
+        id: event.id,
+        type: event.type,
+        actorId: event.actorId,
+        createdAt: event.createdAt.toISOString(),
+      })),
+    };
+
+    res.json({ ticket: detail });
+  } catch (error) {
+    next(error);
+  }
+});
+
+ticketsRouter.patch('/:ticketId', async (req, res, next) => {
+  try {
+    const { ticketId } = ticketIdSchema.parse(req.params);
+    const body = updateBodySchema.parse(req.body);
+
+    const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!existing) {
+      throw AppError.notFound(`Ticket ${ticketId} does not exist`);
+    }
+
+    if (body.assignedToId) {
+      const assignee = await prisma.user.findUnique({ where: { id: body.assignedToId } });
+      if (!assignee) {
+        throw AppError.badRequest('The selected assignee does not exist');
+      }
+    }
+
+    const data: Prisma.TicketUpdateInput = {};
+
+    if (body.status !== undefined) data.status = body.status as Ticket['status'];
+    if (body.category !== undefined) {
+      data.assignedCategory = body.category as Ticket['assignedCategory'];
+    }
+    if (body.assignedToId !== undefined) {
+      data.assignedTo =
+        body.assignedToId === null ? { disconnect: true } : { connect: { id: body.assignedToId } };
+    }
+
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data,
+      include: { assignedTo: { select: { id: true, name: true } } },
+    });
+
+    res.json({ ticket: toTicketSummary(updated as TicketWithAssignee) });
+  } catch (error) {
+    next(error);
+  }
+});

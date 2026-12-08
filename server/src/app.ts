@@ -5,6 +5,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { auth } from './auth/auth.ts';
 import { healthRouter } from './http/routes/health.ts';
 import { adminUsersRouter } from './http/routes/admin/users.ts';
+import { ticketsRouter } from './http/routes/tickets.ts';
 import { errorHandler, notFoundHandler } from './http/middleware/error-handler.ts';
 import { logger } from './config/logger.ts';
 import { allowedOrigins } from './config/origins.ts';
@@ -40,6 +41,7 @@ export function createApp() {
 
   app.use('/api/health', healthRouter);
   app.use('/api/admin', adminUsersRouter);
+  app.use('/api/tickets', ticketsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

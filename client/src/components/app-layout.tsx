@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Outlet, useLoaderData, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { LogOut, Users } from 'lucide-react';
+import { LogOut, Ticket, Users } from 'lucide-react';
 import { authClient, type SessionUser } from '../lib/auth-client.ts';
 import { Button } from './ui/button.tsx';
 
@@ -26,6 +26,13 @@ export function AppLayout() {
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">ResolveHQ</h1>
         <div className="flex items-center gap-3">
+          <Link
+            to="/tickets"
+            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent"
+          >
+            <Ticket className="size-4" />
+            Tickets
+          </Link>
           {user.role === 'admin' ? (
             <Link
               to="/admin/users"
