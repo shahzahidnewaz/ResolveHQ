@@ -15,6 +15,16 @@ const studentEmail = `reply-student-${run}@example.com`;
 let adminCookie: string[] = [];
 const ticketIds: string[] = [];
 
+type SentJob = {
+  ticketId: string;
+  messageId: string;
+  to: string;
+  subject: string;
+  body: string;
+};
+
+const sentJobs: SentJob[] = [];
+
 async function signIn(email: string) {
   const response = await request(app)
     .post('/api/auth/sign-in/email')
@@ -45,19 +55,20 @@ const replyTo = (ticketId: string, body: unknown, cookie: string[] = adminCookie
     .send(body as object);
 
 async function findQueuedJob(messageId: string) {
-  const jobs = await getBoss().findJobs<{
-    ticketId: string;
-    messageId: string;
-    to: string;
-    subject: string;
-    body: string;
-  }>(JOB_QUEUES.sendEmail, { queued: true, limit: 100 });
-
-  return jobs.find((job) => job.data.messageId === messageId);
+  return sentJobs.find((job) => job.messageId === messageId);
 }
 
 beforeAll(async () => {
   await startBoss();
+
+  const boss = getBoss();
+  const originalSend = boss.send.bind(boss);
+  boss.send = (async (name: string, data: unknown, options?: unknown) => {
+    if (name === JOB_QUEUES.sendEmail) {
+      sentJobs.push(data as SentJob);
+    }
+    return originalSend(name as never, data as never, options as never);
+  }) as typeof boss.send;
 
   await auth.api.createUser({
     body: { email: adminEmail, password, name: 'Reply Admin', role: 'admin' },
@@ -132,10 +143,10 @@ describe('ticket reply API', () => {
     const job = await findQueuedJob(response.body.messageId);
 
     expect(job).toBeDefined();
-    expect(job!.data.to).toBe(studentEmail);
-    expect(job!.data.subject).toBe(`Re: Reply queued job ${run}`);
-    expect(job!.data.body).toBe('Job payload check.');
-    expect(job!.data.ticketId).toBe(ticket.id);
+    expect(job!.to).toBe(studentEmail);
+    expect(job!.subject).toBe(`Re: Reply queued job ${run}`);
+    expect(job!.body).toBe('Job payload check.');
+    expect(job!.ticketId).toBe(ticket.id);
   });
 
   it('does not double the Re prefix on an already prefixed subject', async () => {
@@ -147,7 +158,7 @@ describe('ticket reply API', () => {
     const job = await findQueuedJob(response.body.messageId);
 
     expect(job).toBeDefined();
-    expect(job!.data.subject).toBe(`Re: Already prefixed ${run}`);
+    expect(job!.subject).toBe(`Re: Already prefixed ${run}`);
   });
 
   it('changes the ticket status when a status is supplied', async () => {
@@ -185,6 +196,111 @@ describe('ticket reply API', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('not_found');
+  });
+
+  it('leaves no message behind when the queue insert fails', async () => {
+    const ticket = await createTicket(`Reply queue failure ${run}`);
+
+    const boss = getBoss();
+    const originalSend = boss.send.bind(boss);
+    boss.send = (async () => {
+      throw new Error('the queue is unavailable');
+    }) as typeof boss.send;
+
+    try {
+      const response = await replyTo(ticket.id, { body: 'This never gets queued.' });
+
+      expect(response.status).toBe(500);
+    } finally {
+      boss.send = originalSend;
+    }
+
+    const messages = await prisma.message.findMany({ where: { ticketId: ticket.id } });
+    expect(messages).toEqual([]);
+
+    const events = await prisma.ticketEvent.findMany({ where: { ticketId: ticket.id } });
+    expect(events).toEqual([]);
+  });
+
+  it('leaves the ticket status unchanged when the queue insert fails', async () => {
+    const ticket = await createTicket(`Reply queue failure status ${run}`, TicketStatus.Resolved);
+
+    const boss = getBoss();
+    const originalSend = boss.send.bind(boss);
+    boss.send = (async () => {
+      throw new Error('the queue is unavailable');
+    }) as typeof boss.send;
+
+    try {
+      const response = await replyTo(ticket.id, { body: 'Never queued.', status: 'Open' });
+
+      expect(response.status).toBe(500);
+    } finally {
+      boss.send = originalSend;
+    }
+
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(stored.status).toBe('Resolved');
+  });
+
+  it('rolls back the queued job when the reply cannot be recorded', async () => {
+    const ticket = await createTicket(`Reply event failure ${run}`);
+
+    const boss = getBoss();
+    const originalSend = boss.send.bind(boss);
+    let jobId: string | null = null;
+
+    boss.send = (async (name: string, data: unknown, options?: unknown) => {
+      const result = await originalSend(name as never, data as never, options as never);
+      jobId = result as string;
+      return result;
+    }) as typeof boss.send;
+
+    await prisma.$executeRawUnsafe(`
+      CREATE OR REPLACE FUNCTION test_fail_reply_event() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.ticket_id = '${ticket.id}' THEN
+          RAISE EXCEPTION 'the event store is unavailable';
+        END IF;
+        RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER test_fail_reply_event_trigger
+      BEFORE INSERT ON ticket_events
+      FOR EACH ROW EXECUTE FUNCTION test_fail_reply_event();
+    `);
+
+    try {
+      const response = await replyTo(ticket.id, { body: 'Recorded.', status: 'Open' });
+
+      expect(response.status).toBe(500);
+    } finally {
+      boss.send = originalSend;
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER IF EXISTS test_fail_reply_event_trigger ON ticket_events',
+      );
+      await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_fail_reply_event()');
+    }
+
+    expect(jobId).toBeTruthy();
+
+    const messages = await prisma.message.findMany({ where: { ticketId: ticket.id } });
+    expect(messages).toEqual([]);
+
+    const events = await prisma.ticketEvent.findMany({ where: { ticketId: ticket.id } });
+    expect(events).toEqual([]);
+
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(stored.status).toBe('Open');
+
+    const rows = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+      'SELECT id FROM pgboss.job WHERE id = $1',
+      jobId,
+    );
+    expect(rows).toEqual([]);
   });
 
   it('rejects an empty reply body', async () => {

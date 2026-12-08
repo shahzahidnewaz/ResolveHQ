@@ -1,16 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PgBoss } from 'pg-boss';
 import { prisma } from '../../src/db/prisma.ts';
-import { createBoss, PGBOSS_SCHEMA } from '../../src/jobs/boss.ts';
+import { createBoss } from '../../src/jobs/boss.ts';
 import { registerSendEmailWorker, type SendEmailSender } from '../../src/jobs/send-email.ts';
-import { JOB_QUEUES } from '../../src/jobs/boss.ts';
 
 const run = Date.now();
-const queueName = `send-email-test-${run}`;
 const ticketIds: string[] = [];
+const queueNames: string[] = [];
 
 let boss: PgBoss;
-let senderCalls: Array<{ to: string; subject: string; textBody: string }> = [];
+let queueCounter = 0;
 
 async function waitFor(
   predicate: () => Promise<boolean>,
@@ -26,7 +25,7 @@ async function waitFor(
   throw new Error('timed out waiting for the expected state');
 }
 
-async function createOutboundMessage(ticketId: string, body: string) {
+async function createOutboundMessage(body: string) {
   const ticket = await prisma.ticket.create({
     data: {
       subject: `Worker ticket ${run} ${Math.random().toString(36).slice(2)}`,
@@ -44,14 +43,22 @@ async function createOutboundMessage(ticketId: string, body: string) {
   return ticket.messages[0]!;
 }
 
+async function makeQueue(): Promise<string> {
+  const name = `send-email-test-${run}-${queueCounter++}`;
+  await boss.createQueue(name);
+  queueNames.push(name);
+  return name;
+}
+
 beforeAll(async () => {
   boss = createBoss();
   await boss.start();
-  await boss.createQueue(queueName);
 });
 
 afterAll(async () => {
-  await boss.deleteQueue(queueName).catch(() => undefined);
+  for (const name of queueNames) {
+    await boss.deleteQueue(name).catch(() => undefined);
+  }
   await boss.stop({ graceful: true, timeout: 10_000 }).catch(() => undefined);
   await prisma.ticket.deleteMany({ where: { id: { in: ticketIds } } });
   await prisma.$disconnect();
@@ -59,17 +66,18 @@ afterAll(async () => {
 
 describe('send email worker', () => {
   it('sends the email and records the provider message id', async () => {
-    senderCalls = [];
+    const calls: Array<{ to: string; subject: string; textBody: string }> = [];
     const send: SendEmailSender = async (email) => {
-      senderCalls.push(email);
+      calls.push(email);
       return { ok: true, messageId: 'postmark-message-123' };
     };
 
-    registerSendEmailWorker(boss, send, queueName);
+    const queue = await makeQueue();
+    registerSendEmailWorker(boss, send, queue);
 
-    const message = await createOutboundMessage('worker', 'Hello from the worker.');
+    const message = await createOutboundMessage('Hello from the worker.');
 
-    await boss.send(queueName, {
+    await boss.send(queue, {
       ticketId: message.ticketId,
       messageId: message.id,
       to: 'student@example.com',
@@ -82,41 +90,44 @@ describe('send email worker', () => {
       return stored.postmarkMessageId === 'postmark-message-123';
     });
 
-    expect(senderCalls).toHaveLength(1);
-    expect(senderCalls[0]!.to).toBe('student@example.com');
-    expect(senderCalls[0]!.subject).toBe('Re: Worker ticket');
-    expect(senderCalls[0]!.textBody).toBe('Hello from the worker.');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.to).toBe('student@example.com');
+    expect(calls[0]!.subject).toBe('Re: Worker ticket');
+    expect(calls[0]!.textBody).toBe('Hello from the worker.');
 
     const ticket = await prisma.ticket.findUniqueOrThrow({
       where: { id: message.ticketId },
       include: { events: true },
     });
 
-    const sent = ticket.events.find((event) => event.type === 'reply.sent');
-    expect(sent).toBeDefined();
+    expect(ticket.events.some((event) => event.type === 'reply.sent')).toBe(true);
   });
 
   it('leaves the message without a provider id when the send fails', async () => {
-    senderCalls = [];
-    const send: SendEmailSender = async () => {
-      senderCalls.push({ to: 'x', subject: 'x', textBody: 'x' });
+    const calls: Array<{ to: string; subject: string; textBody: string }> = [];
+    const send: SendEmailSender = async (email) => {
+      calls.push(email);
       return { ok: false, error: 'the provider rejected the message' };
     };
 
-    registerSendEmailWorker(boss, send, queueName);
+    const queue = await makeQueue();
+    registerSendEmailWorker(boss, send, queue);
 
-    const message = await createOutboundMessage('worker', 'This one fails.');
+    const message = await createOutboundMessage('This one fails.');
 
-    await boss.send(queueName, {
-      ticketId: message.ticketId,
-      messageId: message.id,
-      to: 'student@example.com',
-      subject: 'Re: Worker ticket',
-      body: 'This one fails.',
-    });
+    await boss.send(
+      queue,
+      {
+        ticketId: message.ticketId,
+        messageId: message.id,
+        to: 'student@example.com',
+        subject: 'Re: Worker ticket',
+        body: 'This one fails.',
+      },
+      { retryLimit: 0 },
+    );
 
-    await waitFor(async () => senderCalls.length > 0);
-
+    await waitFor(async () => calls.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     const stored = await prisma.message.findUniqueOrThrow({ where: { id: message.id } });
@@ -138,12 +149,13 @@ describe('send email worker', () => {
       return { ok: true, messageId: 'postmark-after-retry' };
     };
 
-    registerSendEmailWorker(boss, send, queueName);
+    const queue = await makeQueue();
+    registerSendEmailWorker(boss, send, queue);
 
-    const message = await createOutboundMessage('worker', 'Retried message.');
+    const message = await createOutboundMessage('Retried message.');
 
     await boss.send(
-      queueName,
+      queue,
       {
         ticketId: message.ticketId,
         messageId: message.id,

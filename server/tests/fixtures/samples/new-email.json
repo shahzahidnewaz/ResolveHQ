@@ -1,0 +1,19 @@
+{
+  "From": "Priya Raman <priya.raman@example.edu>",
+  "FromFull": {
+    "Email": "priya.raman@example.edu",
+    "Name": "Priya Raman",
+    "MailboxHash": ""
+  },
+  "To": "support@inbound.postmarkapp.com",
+  "Subject": "Cannot log in to my course",
+  "MessageID": "8f1b2c34-5d6e-4f70-8a91-b2c3d4e5f607",
+  "TextBody": "Hi, I reset my password twice but the course page still says I am not enrolled. Can someone help?",
+  "HtmlBody": "<p>Hi, I reset my password twice but the course page still says I am not enrolled. Can someone help?</p>",
+  "Headers": [
+    { "Name": "Message-ID", "Value": "<20261208120000.abc123@example.edu>" },
+    { "Name": "From", "Value": "Priya Raman <priya.raman@example.edu>" },
+    { "Name": "To", "Value": "support@inbound.postmarkapp.com>" },
+    { "Name": "Subject", "Value": "Cannot log in to my course" }
+  ]
+}

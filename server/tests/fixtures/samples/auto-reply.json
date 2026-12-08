@@ -1,0 +1,20 @@
+{
+  "From": "Support Desk <no-reply@support.example.edu>",
+  "FromFull": {
+    "Email": "no-reply@support.example.edu",
+    "Name": "Support Desk",
+    "MailboxHash": ""
+  },
+  "To": "support@inbound.postmarkapp.com",
+  "Subject": "Your ticket has been updated",
+  "MessageID": "ab3c4d56-7f80-4b92-ac13-d4e5f6071829",
+  "TextBody": "This is an automated notification. Do not reply to this message.",
+  "StrippedTextReply": "",
+  "Headers": [
+    { "Name": "Message-ID", "Value": "<20261208121000.ghi789@example.edu>" },
+    { "Name": "Auto-Submitted", "Value": "auto-replied" },
+    { "Name": "Precedence", "Value": "bulk" },
+    { "Name": "List-Unsubscribe", "Value": "<mailto:unsubscribe@support.example.edu>" },
+    { "Name": "From", "Value": "Support Desk <no-reply@support.example.edu>" }
+  ]
+}

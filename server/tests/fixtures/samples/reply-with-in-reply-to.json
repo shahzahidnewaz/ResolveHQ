@@ -1,0 +1,20 @@
+{
+  "From": "Priya Raman <priya.raman@example.edu>",
+  "FromFull": {
+    "Email": "priya.raman@example.edu",
+    "Name": "Priya Raman",
+    "MailboxHash": ""
+  },
+  "To": "support@inbound.postmarkapp.com",
+  "Subject": "Re: Cannot log in to my course",
+  "MessageID": "9a2b3c45-6e7f-4a81-9b02-c3d4e5f60718",
+  "TextBody": "It still does not work. I tried on a different browser too.",
+  "HtmlBody": "<p>It still does not work. I tried on a different browser too.</p>",
+  "Headers": [
+    { "Name": "Message-ID", "Value": "<20261208120500.def456@example.edu>" },
+    { "Name": "In-Reply-To", "Value": "<20261208120000.abc123@example.edu>" },
+    { "Name": "References", "Value": "<20261208120000.abc123@example.edu>" },
+    { "Name": "From", "Value": "Priya Raman <priya.raman@example.edu>" },
+    { "Name": "Subject", "Value": "Re: Cannot log in to my course" }
+  ]
+}

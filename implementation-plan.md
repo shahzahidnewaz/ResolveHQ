@@ -89,18 +89,18 @@ Nothing is built in this phase, but everything downstream depends on it. Doing t
 The webhook is the trust boundary. Everything here is about proving a request is genuine and about not creating duplicate tickets.
 
 - [ ] Set up Postmark: create the server, the inbound stream, and the inbound address
-- [ ] **Protect the webhook endpoint with HTTP Basic Auth, with the credentials in the inbound hook URL.** **[Risk]** Postmark does **not** sign webhooks — the outbound webhooks documentation states plainly that it does not, and there is no HMAC signature or `Secret` payload field on the inbound webhook. The documented protections are HTTP Basic Authentication, HTTPS, and optionally IP allowlisting. If this endpoint is unauthenticated it is world-writable, and anyone can inject fake tickets.
-- [ ] Verify the Basic Auth credentials on every inbound request, and return `401` without processing the body when they are missing or wrong
-- [ ] Add a **deduplication table** keyed by the Postmark `MessageID`, with a unique constraint. **[Risk]** Postmark retries a delivery when it does not receive HTTP `200`, with 10 attempts spread over roughly 24 hours, so the same message arrives repeatedly. Without a unique constraint on `MessageID`, a retry creates a second ticket. A `403` stops retries; a `200` is required to end them.
-- [ ] Configure the inbound stream to ignore auto-replies where the option is available, and additionally detect them from the headers (`Auto-Submitted`, `Precedence: bulk`, `X-Autoreply`) and from `StrippedTextReply` being empty. Do not rely on the stream option alone.
-- [ ] Create a ticket from a new email
-- [ ] Thread follow-up emails into the existing ticket by matching `In-Reply-To` and `References` headers from the payload's `Headers` array against stored message IDs. **[Risk]** Postmark does not thread automatically and the payload's `Headers` array is not guaranteed to contain `In-Reply-To` or `References`. Fall back to matching the normalised `Subject` plus the sender address when the headers are absent.
-- [ ] Write unit tests for the threading matcher: reply with `In-Reply-To`, reply with only `References`, reply with neither, reply that starts a new thread, and a reply whose subject has a `Re:` prefix and a counter.
-- [ ] Reopen a resolved ticket when the student replies
-- [ ] Sanitise email content before displaying it
-- [ ] Add pg-boss and send outbound email as a background job with retries
-- [ ] Add a reply box to the ticket detail page
-- [ ] Test the webhook with saved sample payloads, including a bad-credentials payload and a duplicate `MessageID`
+- [x] **Protect the webhook endpoint with HTTP Basic Auth, with the credentials in the inbound hook URL.** **[Risk]** Postmark does **not** sign webhooks — the outbound webhooks documentation states plainly that it does not, and there is no HMAC signature or `Secret` payload field on the inbound webhook. The documented protections are HTTP Basic Authentication, HTTPS, and optionally IP allowlisting. If this endpoint is unauthenticated it is world-writable, and anyone can inject fake tickets.
+- [x] Verify the Basic Auth credentials on every inbound request, and return `401` without processing the body when they are missing or wrong
+- [x] Add a **deduplication table** keyed by the Postmark `MessageID`, with a unique constraint. **[Risk]** Postmark retries a delivery when it does not receive HTTP `200`, with 10 attempts spread over roughly 24 hours, so the same message arrives repeatedly. Without a unique constraint on `MessageID`, a retry creates a second ticket. A `403` stops retries; a `200` is required to end them.
+- [x] Configure the inbound stream to ignore auto-replies where the option is available, and additionally detect them from the headers (`Auto-Submitted`, `Precedence: bulk`, `X-Autoreply`) and from `StrippedTextReply` being empty. Do not rely on the stream option alone.
+- [x] Create a ticket from a new email
+- [x] Thread follow-up emails into the existing ticket by matching `In-Reply-To` and `References` headers from the payload's `Headers` array against stored message IDs. **[Risk]** Postmark does not thread automatically and the payload's `Headers` array is not guaranteed to contain `In-Reply-To` or `References`. Fall back to matching the normalised `Subject` plus the sender address when the headers are absent.
+- [x] Write unit tests for the threading matcher: reply with `In-Reply-To`, reply with only `References`, reply with neither, reply that starts a new thread, and a reply whose subject has a `Re:` prefix and a counter.
+- [x] Reopen a resolved ticket when the student replies
+- [x] Sanitise email content before displaying it
+- [x] Add pg-boss and send outbound email as a background job with retries
+- [x] Add a reply box to the ticket detail page
+- [x] Test the webhook with saved sample payloads, including a bad-credentials payload and a duplicate `MessageID`
 
 **Note on tunnels:** a local tunnel is needed to receive Postmark webhooks during development, but that is a local tooling concern rather than feature work. Set it up in Phase 1 alongside the rest of the local environment, so this phase is about email logic rather than connectivity plumbing.
 

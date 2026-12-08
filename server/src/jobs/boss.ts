@@ -30,9 +30,9 @@ export function createBoss(options: BossOptions = {}): PgBoss {
 let boss: PgBoss | null = null;
 
 export async function ensureQueues(instance: PgBoss): Promise<void> {
-  for (const queue of Object.values(JOB_QUEUES)) {
-    await instance.createQueue(queue);
-  }
+  await Promise.all(
+    Object.values(JOB_QUEUES).map((queue) => instance.createQueue(queue)),
+  );
 }
 
 export async function startBoss(): Promise<PgBoss> {

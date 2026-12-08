@@ -1,4 +1,4 @@
-import type { PgBoss } from 'pg-boss';
+import type { Db as IDatabase, PgBoss } from 'pg-boss';
 import { prisma } from '../db/prisma.ts';
 import { logger } from '../config/logger.ts';
 import { JOB_QUEUES } from './boss.ts';
@@ -21,12 +21,14 @@ export type SendEmailSender = (email: {
 export async function queueSendEmail(
   boss: PgBoss,
   job: SendEmailJob,
+  db?: IDatabase,
 ): Promise<string | null> {
   return boss.send(JOB_QUEUES.sendEmail, job, {
     retryLimit: 5,
     retryDelay: 30,
     retryBackoff: true,
     expireInSeconds: 60 * 60,
+    ...(db ? { db } : {}),
   });
 }
 

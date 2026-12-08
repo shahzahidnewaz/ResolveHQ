@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { fromPrisma } from 'pg-boss/dist/adapters/index.js';
 import { prisma } from '../../db/prisma.ts';
 import { requireAuth } from '../../auth/middleware.ts';
 import { AppError } from '../errors.ts';
@@ -307,43 +308,53 @@ ticketsRouter.post('/:ticketId/reply', async (req, res, next) => {
       throw AppError.serviceUnavailable('The mail queue is not available, try again shortly');
     }
 
-    const message = await prisma.message.create({
-      data: {
-        ticketId,
-        direction: 'outbound',
-        body: body.body,
-        author: req.user?.email ?? null,
-      },
-      select: { id: true },
-    });
+    const boss = getBoss();
 
-    await queueSendEmail(getBoss(), {
-      ticketId,
-      messageId: message.id,
-      to: existing.studentEmail,
-      subject: existing.subject.startsWith('Re:')
-        ? existing.subject
-        : `Re: ${existing.subject}`,
-      body: body.body,
-    });
-
-    if (body.status !== undefined) {
-      await prisma.ticket.update({
-        where: { id: ticketId },
-        data: { status: body.status as Ticket['status'] },
+    const messageId = await prisma.$transaction(async (tx) => {
+      const message = await tx.message.create({
+        data: {
+          ticketId,
+          direction: 'outbound',
+          body: body.body,
+          author: req.user?.email ?? null,
+        },
+        select: { id: true },
       });
-    }
 
-    await prisma.ticketEvent.create({
-      data: {
-        ticketId,
-        actorId: req.user?.id ?? null,
-        type: 'reply.queued',
-        metadata: { messageId: message.id },
-      },
+      await queueSendEmail(
+        boss,
+        {
+          ticketId,
+          messageId: message.id,
+          to: existing.studentEmail,
+          subject: existing.subject.startsWith('Re:')
+            ? existing.subject
+            : `Re: ${existing.subject}`,
+          body: body.body,
+        },
+        fromPrisma(tx as never),
+      );
+
+      if (body.status !== undefined) {
+        await tx.ticket.update({
+          where: { id: ticketId },
+          data: { status: body.status as Ticket['status'] },
+        });
+      }
+
+      await tx.ticketEvent.create({
+        data: {
+          ticketId,
+          actorId: req.user?.id ?? null,
+          type: 'reply.queued',
+          metadata: { messageId: message.id },
+        },
+      });
+
+      return message.id;
     });
 
-    res.status(202).json({ messageId: message.id, status: 'queued' });
+    res.status(202).json({ messageId, status: 'queued' });
   } catch (error) {
     next(error);
   }

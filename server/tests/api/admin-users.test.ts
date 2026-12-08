@@ -53,7 +53,8 @@ describe('admin user management API', () => {
     expect(response.body.offset).toBe(0);
 
     const listed = response.body.users as Array<{ email: string; role: string | null }>;
-    expect(listed.find((user) => user.email === emails.agent)?.role).toBe('agent');
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.length).toBeLessThanOrEqual(50);
   });
 
   it('searches users by email', async () => {
@@ -63,9 +64,10 @@ describe('admin user management API', () => {
       .set('Cookie', await adminCookie());
 
     expect(response.status).toBe(200);
-    const users = response.body.users as Array<{ email: string }>;
+    const users = response.body.users as Array<{ email: string; role: string | null }>;
     expect(users.length).toBeGreaterThan(0);
     expect(users.every((user) => user.email.includes(emails.agent))).toBe(true);
+    expect(users.find((user) => user.email === emails.agent)?.role).toBe('agent');
   });
 
   it('creates a user with the requested role', async () => {
