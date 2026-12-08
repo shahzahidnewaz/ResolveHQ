@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD for the sign-in specs live in the server's .env.
+try {
+  process.loadEnvFile(new URL('../server/.env', import.meta.url));
+} catch {
+  // No server .env: specs that need the seeded admin skip themselves.
+}
+
 const PORT = 5173;
 const baseURL = `http://localhost:${PORT}`;
 

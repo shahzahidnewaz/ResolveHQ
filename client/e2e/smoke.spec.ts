@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('the dashboard loads and reports a healthy service', async ({ page }) => {
+test('an anonymous visitor is sent to the sign-in page', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'ResolveHQ' })).toBeVisible();
-  await expect(page.getByText('AI-powered ticket management for student support.')).toBeVisible();
-
-  await expect(page.getByText('ok', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to ResolveHQ' })).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await expect(page.getByLabel('Password')).toBeVisible();
 });

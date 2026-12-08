@@ -18,13 +18,8 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 p-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">ResolveHQ</h1>
-        <p className="text-muted-foreground">
-          AI-powered ticket management for student support.
-        </p>
-      </header>
+    <div className="flex flex-col gap-8">
+      <p className="text-muted-foreground">AI-powered ticket management for student support.</p>
 
       <section className="grid gap-4 sm:grid-cols-3">
         <Card>
