@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgres://resolvehq:resolvehq@localhost:5432/resolvehq
+  BETTER_AUTH_SECRET: ci-secret-value-that-is-at-least-32-characters-long
+  BETTER_AUTH_URL: http://localhost:3000
+  NODE_ENV: test
+
+jobs:
+  quality:
+    name: Lint, type check and tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: resolvehq
+          POSTGRES_PASSWORD: resolvehq
+          POSTGRES_DB: resolvehq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U resolvehq -d resolvehq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: bunx prisma generate
+
+      - name: Apply migrations
+        working-directory: server
+        run: bunx prisma migrate deploy
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Type check
+        run: bun run typecheck
+
+      - name: Unit and API tests
+        run: bun run test
+
+      - name: Client unit tests
+        run: bun run --filter client test
+
+  integration:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: resolvehq
+          POSTGRES_PASSWORD: resolvehq
+          POSTGRES_DB: resolvehq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U resolvehq -d resolvehq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: bunx prisma generate
+
+      - name: Apply migrations
+        working-directory: server
+        run: bunx prisma migrate deploy
+
+      - name: Install Playwright browsers
+        working-directory: client
+        run: bunx playwright install --with-deps chromium
+
+      - name: Start the API
+        working-directory: server
+        run: bun run dev &
+        env:
+          NODE_ENV: development
+          LOG_LEVEL: error
+
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health > /dev/null; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not start in time"
+          exit 1
+
+      - name: End-to-end tests
+        working-directory: client
+        run: bun run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: client/playwright-report/
+          retention-days: 7

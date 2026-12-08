@@ -1,0 +1,35 @@
+{
+  "name": "resolvehq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered ticket management system for student support",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "dev:server": "bun run --filter server dev",
+    "dev:client": "bun run --filter client dev",
+    "build": "bun run --filter '*' build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint": "bun run --filter '*' lint",
+    "format": "bun run --filter '*' format",
+    "test": "bun run --filter server test",
+    "test:watch": "bun run --filter server test:watch",
+    "test:e2e": "bun run --filter client test:e2e",
+    "test:all": "bun run test && bun run test:e2e",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "bun run --filter server db:migrate",
+    "db:generate": "bun run --filter server db:generate",
+    "db:seed": "bun run --filter server db:seed",
+    "db:studio": "bun run --filter server db:studio",
+    "jobs:migrate": "bun run --filter server jobs:migrate",
+    "setup": "bun install && bun run db:generate"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [
+    "@embedded-postgres/windows-x64"
+  ]
+}

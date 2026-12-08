@@ -1,0 +1,253 @@
+// Prisma 7: the datasource URL lives in prisma.config.ts, not here.
+//
+// pg-boss owns its own `pgboss` schema and runs its own migrations; those
+// tables are deliberately NOT modelled here so `prisma migrate` never tries
+// to drop them.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums
+
+enum TicketStatus {
+  Open
+  Resolved
+  Closed
+}
+
+enum TicketCategory {
+  GeneralQuestion
+  TechnicalQuestion
+  RefundRequest
+}
+
+// Users
+//
+// Better Auth owns the User / Session / Account / Verification models. The
+// shapes below match what `bunx auth generate` produces, with the app's own
+// additions (the ticket relations).
+//
+// Deactivating a user means banning them with the admin plugin, which blocks
+// sign-in and deletes their sessions.
+//
+// Decision recorded at the start of Phase 2: the `admin` plugin stores the role
+// as a plain string, not a database enum. Forcing a strict Admin/Agent enum on
+// top would fight the plugin's role management, so the role lives in the
+// `role` column and is checked in `requireRole` middleware. Values are
+// 'admin' and 'agent'.
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String?
+  banned        Boolean?  @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions     Session[]
+  accounts     Account[]
+  ticketsOwned Ticket[]  @relation("TicketAssignee")
+  ticketEvents TicketEvent[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Session {
+  id             String   @id @default(cuid())
+  token          String   @unique
+  expiresAt      DateTime
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// Tickets
+
+model Ticket {
+  id        String   @id @default(cuid())
+  subject   String
+  status    TicketStatus   @default(Open)
+  category  TicketCategory?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Stored, but never logged and redacted before any Claude API call.
+  studentEmail String
+  studentName  String?
+
+  // Unique so a webhook retry cannot create a second ticket.
+  postmarkMessageId String?  @unique
+  threadKey         String?
+
+  // The agent's manual classification. Sticky: a later AI run updates
+  // `aiCategory` but never touches this field.
+  assignedCategory TicketCategory?
+  assignedToId     String?
+  assignedTo       User?    @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  // AI output
+  aiCategory     TicketCategory?
+  aiSummary      String?
+  summaryStatus  AiStatus   @default(pending)
+  categoryStatus AiStatus   @default(pending)
+
+  messages   Message[]
+  events     TicketEvent[]
+  suggestions ReplySuggestion[]
+
+  @@index([status])
+  @@index([category])
+  @@index([assignedCategory])
+  @@index([assignedToId])
+  @@index([threadKey])
+  @@index([createdAt])
+  @@map("tickets")
+}
+
+enum AiStatus {
+  pending
+  failed
+  complete
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  direction MessageDirection
+  body      String
+  author    String?
+  createdAt DateTime @default(now())
+
+  // Postmark message id, for threading and duplicate detection.
+  postmarkMessageId String?
+  inReplyTo         String?
+  referencesHeader  String?
+
+  @@index([ticketId])
+  @@index([postmarkMessageId])
+  @@map("messages")
+}
+
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+model TicketEvent {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  type      String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+  @@index([createdAt])
+  @@map("ticket_events")
+}
+
+// Knowledge base and reply suggestions (Phase 6)
+
+model KnowledgeArticle {
+  id        String   @id @default(cuid())
+  title     String
+  slug      String   @unique
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("knowledge_articles")
+}
+
+model ReplySuggestion {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  body      String
+  status    SuggestionStatus @default(pending)
+  // Which articles were retrieved, and whether any cleared the answerability
+  // threshold, so an "unanswered" flag can be reviewed after the fact.
+  retrievedArticleIds String[]
+  articlesClearedThreshold Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ticketId])
+  @@map("reply_suggestions")
+}
+
+enum SuggestionStatus {
+  pending
+  edited
+  sent
+  discarded
+}
+
+// Email intake
+
+model InboundEmail {
+  id              String   @id @default(cuid())
+  postmarkMessageId String @unique
+  ticketId        String?
+  receivedAt      DateTime @default(now())
+
+  @@index([ticketId])
+  @@map("inbound_emails")
+}
