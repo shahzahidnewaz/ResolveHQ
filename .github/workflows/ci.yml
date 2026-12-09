@@ -56,6 +56,10 @@ jobs:
         working-directory: server
         run: bunx prisma migrate deploy
 
+      # tests/server/api/seed.test.ts asserts on the seeded tickets and articles.
+      - name: Seed the database
+        run: bun run db:seed
+
       - name: Lint
         run: bun run lint
 
@@ -178,8 +182,8 @@ jobs:
             -e CORS_ORIGIN=http://localhost:3000 \
             -w /app/server \
             resolvehq:ci \
-            sh -c "./node_modules/.bin/prisma migrate deploy
-                   && bun run src/scripts/pg-boss-migrate.ts"
+            sh -c "./node_modules/.bin/prisma migrate deploy &&
+                   bun run src/scripts/pg-boss-migrate.ts"
 
       - name: Start the image
         run: |
