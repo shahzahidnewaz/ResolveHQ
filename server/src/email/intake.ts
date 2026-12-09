@@ -56,7 +56,8 @@ async function scheduleClassification(ticketId: string): Promise<void> {
   }
 }
 
-async function collectThreadCandidates(sender: string | null): Promise<ThreadReference[]> {  const tickets = await prisma.ticket.findMany({
+async function collectThreadCandidates(sender: string | null): Promise<ThreadReference[]> {
+  const tickets = await prisma.ticket.findMany({
     where: {
       studentEmail: sender ?? undefined,
     },
