@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   flexRender,
@@ -38,27 +38,42 @@ type Filters = {
 };
 
 export function TicketsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState<Filters>({ status: '', category: '', search: '' });
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }]);
   const [page, setPage] = useState(0);
+
+  const urlStatus = searchParams.get('status');
+  const urlCategory = searchParams.get('category');
+  const urlSearch = searchParams.get('search') ?? '';
+
+  const status = isTicketStatus(urlStatus) ? urlStatus : filters.status;
+  const category = isTicketCategory(urlCategory) ? urlCategory : filters.category;
+  const search = urlSearch !== '' ? urlSearch : filters.search;
+
+  useEffect(() => {
+    if (urlStatus !== null || urlCategory !== null || urlSearch !== '') {
+      setFilters({ status, category, search });
+    }
+  }, [urlStatus, urlCategory, urlSearch]);
 
   const sort = sorting[0];
 
   const tickets = useQuery({
     queryKey: [
       'tickets',
-      filters.status,
-      filters.category,
-      filters.search,
+      status,
+      category,
+      search,
       sort?.id ?? 'createdAt',
       sort?.desc ?? true,
       page,
     ],
     queryFn: () =>
       ticketsApi.list({
-        status: filters.status || undefined,
-        category: filters.category || undefined,
-        search: filters.search.trim() || undefined,
+        status: status || undefined,
+        category: category || undefined,
+        search: search.trim() || undefined,
         sortBy: (sort?.id ?? 'createdAt') as 'createdAt' | 'updatedAt' | 'subject',
         sortDirection: sort?.desc ? 'desc' : 'asc',
         limit: PAGE_SIZE,
@@ -143,8 +158,18 @@ export function TicketsPage() {
     pageCount,
   });
 
-  const hasFilters =
-    filters.status !== '' || filters.category !== '' || filters.search.trim() !== '';
+  const hasFilters = status !== '' || category !== '' || search.trim() !== '';
+
+  function applyFilters(next: Filters) {
+    setFilters(next);
+    setPage(0);
+
+    const query: Record<string, string> = {};
+    if (next.status) query.status = next.status;
+    if (next.category) query.category = next.category;
+    if (next.search.trim()) query.search = next.search.trim();
+    setSearchParams(query);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -164,17 +189,16 @@ export function TicketsPage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2">
               <Label htmlFor="filter-search">Search</Label>
               <Input
                 id="filter-search"
-                value={filters.search}
+                value={search}
                 placeholder="Subject, name or email"
                 onChange={(event) => {
-                  setFilters((current) => ({ ...current, search: event.target.value }));
-                  setPage(0);
+                  applyFilters({ status, category, search: event.target.value });
                 }}
-                className="w-64"
+                className="w-full sm:w-64"
               />
             </div>
 
@@ -182,20 +206,20 @@ export function TicketsPage() {
               <Label htmlFor="filter-status">Status</Label>
               <select
                 id="filter-status"
-                value={filters.status}
+                value={status}
                 onChange={(event) => {
-                  setFilters((current) => ({
-                    ...current,
+                  applyFilters({
                     status: event.target.value as TicketStatus | '',
-                  }));
-                  setPage(0);
+                    category,
+                    search,
+                  });
                 }}
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All statuses</option>
-                {TICKET_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
+                {TICKET_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
@@ -205,20 +229,20 @@ export function TicketsPage() {
               <Label htmlFor="filter-category">Category</Label>
               <select
                 id="filter-category"
-                value={filters.category}
+                value={category}
                 onChange={(event) => {
-                  setFilters((current) => ({
-                    ...current,
+                  applyFilters({
+                    status,
                     category: event.target.value as TicketCategory | '',
-                  }));
-                  setPage(0);
+                    search,
+                  });
                 }}
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All categories</option>
-                {TICKET_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
+                {TICKET_CATEGORIES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
@@ -228,8 +252,7 @@ export function TicketsPage() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setFilters({ status: '', category: '', search: '' });
-                  setPage(0);
+                  applyFilters({ status: '', category: '', search: '' });
                 }}
               >
                 Clear
@@ -269,8 +292,7 @@ export function TicketsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setFilters({ status: '', category: '', search: '' });
-                    setPage(0);
+                    applyFilters({ status: '', category: '', search: '' });
                   }}
                 >
                   Clear filters
@@ -281,7 +303,7 @@ export function TicketsPage() {
 
           {rows.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <tr key={headerGroup.id} className="border-b border-border">
@@ -352,6 +374,14 @@ export function TicketsPage() {
 function StatusBadge({ status }: { status: TicketStatus }) {
   const variant = status === 'Open' ? 'warning' : status === 'Resolved' ? 'success' : 'secondary';
   return <Badge variant={variant}>{status}</Badge>;
+}
+
+function isTicketStatus(value: string | null): value is TicketStatus {
+  return value !== null && (TICKET_STATUSES as readonly string[]).includes(value);
+}
+
+function isTicketCategory(value: string | null): value is TicketCategory {
+  return value !== null && (TICKET_CATEGORIES as readonly string[]).includes(value);
 }
 
 function CategoryBadge({

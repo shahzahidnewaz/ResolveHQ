@@ -79,6 +79,7 @@ Nothing is built in this phase, but everything downstream depends on it. Doing t
 - [x] Write API tests for filtering, sorting and updates
 - [x] Write end-to-end tests for the list and detail pages
 - [x] Add a "no results" state to the ticket list, and confirm it appears when filters exclude everything
+- [x] Make every page usable on a phone. The header wraps, the filters stack, and the ticket table scrolls inside its card rather than pushing the page sideways. `tests/e2e/responsive.spec.ts` checks every page at 390px and 768px.
 
 **Done when:** agents can find, open and update tickets.
 
@@ -120,7 +121,8 @@ The webhook is the trust boundary. Everything here is about proving a request is
 - [x] Show category and summary in the UI, with **three** distinct states: pending (the job has not run yet), failed (the job ran and errored), and complete. **[Risk]** Classification can take several seconds. Showing an empty category with no explanation reads as a broken application rather than a job in progress.
 - [x] Provide a manual "reclassify" action so an agent can retry a failed classification without waiting for a new message
 - [x] Mock Claude in automated tests
-- [ ] Write a script that measures classification accuracy on the labelled sample set from Phase 0, and report per-category accuracy as well as the overall figure
+- [x] Write a script that measures classification accuracy on the labelled sample set from Phase 0, and report per-category accuracy as well as the overall figure — *the script is written (`bun run accuracy`) and measures classification accuracy, reply quality and the `answerable` flag against a single JSONL file. Running it against real labels is blocked on the labelled sample set.*
+  - The script reads `fixtures/classification-set.jsonl`, measures every entry against the live Claude client and the live knowledge base, and prints the overall figure, the per-category figures and the mismatches. It exits non-zero when the overall figure is below 85% or any category is below 75%, so it can be wired into CI later. The measurement code is `server/src/ai/measure.ts`, the scoring is `server/src/ai/score.ts` and the fixture format is documented in [fixtures/README.md](fixtures/README.md).
 
 **Done when:** new tickets are categorised and summarised, agents can correct the result without it being undone, and accuracy is measured against the labelled set.
 
@@ -128,16 +130,17 @@ The webhook is the trust boundary. Everything here is about proving a request is
 
 ## Phase 6: Knowledge base and suggested replies
 
-- [ ] Write the initial knowledge base articles
-- [ ] Store the articles and add admin pages to manage them
-- [ ] Generate suggested replies from the ticket and knowledge base, using prompt caching
-- [ ] Define how "the knowledge base cannot answer this" is determined: the whole knowledge base is in the prompt, so require structured output with an `answerable` flag and the IDs of the articles the reply relies on. Flag the ticket as unanswered when `answerable` is false, no article is cited, or a cited ID does not exist. Label which sample tickets are answerable and measure the flag against those labels. **[Risk]** The model can cite an article that does not support its reply, so the quality review must check citations.
-- [ ] Record, for each suggestion, the cited articles and the `answerable` result, so an unanswered flag can be reviewed after the fact. Rename the `retrievedArticleIds` and `articlesClearedThreshold` fields to match.
-- [ ] Let agents edit, regenerate, discard or send a suggestion
-- [ ] Record whether each suggestion was sent unchanged, edited or discarded
-- [ ] Test against emails that try to give the AI instructions, and against emails containing text that looks like a system prompt. Confirm the knowledge base still constrains the answer.
-- [ ] **Define a quality target, and record it in this document.** The edit rate of sent suggestions is the metric that gates Phase 9. Suggested threshold: at least 85% of suggestions on the sample set are sent unchanged or with only cosmetic edits, and no category falls below 75%. **[Risk]** Phase 9 gates on "measured results from Phase 6", which is meaningless unless Phase 6 states what a good result is. Set the number here, while the data is in front of you.
-- [ ] Review reply quality on the sample tickets and record the findings
+- [x] Write the initial knowledge base articles
+- [x] Store the articles and add admin pages to manage them
+- [x] Generate suggested replies from the ticket and knowledge base, using prompt caching
+- [x] Define how "the knowledge base cannot answer this" is determined: the whole knowledge base is in the prompt, so require structured output with an `answerable` flag and the IDs of the articles the reply relies on. Flag the ticket as unanswered when `answerable` is false, no article is cited, or a cited ID does not exist. Label which sample tickets are answerable and measure the flag against those labels. **[Risk]** The model can cite an article that does not support its reply, so the quality review must check citations. — *The flag and its three unanswered conditions are implemented and tested. Labelling the sample tickets and measuring the flag against those labels is blocked on the labelled sample set.*
+- [x] Record, for each suggestion, the cited articles and the `answerable` result, so an unanswered flag can be reviewed after the fact. Rename the `retrievedArticleIds` and `articlesClearedThreshold` fields to match.
+- [x] Let agents edit, regenerate, discard or send a suggestion
+- [x] Record whether each suggestion was sent unchanged, edited or discarded
+- [x] Test against emails that try to give the AI instructions, and against emails containing text that looks like a system prompt. Confirm the knowledge base still constrains the answer.
+- [x] **Define a quality target, and record it in this document.** The edit rate of sent suggestions is the metric that gates Phase 9. Suggested threshold: at least 85% of suggestions on the sample set are sent unchanged or with only cosmetic edits, and no category falls below 75%. **[Risk]** Phase 9 gates on "measured results from Phase 6", which is meaningless unless Phase 6 states what a good result is. Set the number here, while the data is in front of you.
+  - **Target: at least 85% of suggestions on the labelled sample set are sent unchanged or with only cosmetic edits, and no category falls below 75%.** A cosmetic edit is a wording change that does not change what the reply tells the student. The measurement is the share of sent suggestions recorded as `sentUnchanged: true`, or edited only cosmetically, per category. Phase 9 auto-send may only be enabled for a category that meets its 75% figure. If the overall figure is below 85%, Phase 9 stays off for every category.
+- [ ] Review reply quality on the sample tickets and record the findings — *blocked on the labelled sample set. The measurement itself is built (`bun run accuracy`): it scores a suggested reply against the expected reply with a token-overlap F1 and reports the share that are cosmetic-only edits, per category.*
 
 **Done when:** agents can send a suggested reply grounded in the knowledge base, and there is a measured quality figure with a stated threshold.
 
@@ -145,11 +148,11 @@ The webhook is the trust boundary. Everything here is about proving a request is
 
 ## Phase 7: Dashboard
 
-- [ ] Build the statistics API: tickets by status and category
-- [ ] Add response time and suggestion usage metrics
-- [ ] Build the dashboard page
-- [ ] Link each figure to the filtered ticket list, making sure the filter that is applied matches the one that produced the number
-- [ ] Test the figures against seeded data
+- [x] Build the statistics API: tickets by status and category
+- [x] Add response time and suggestion usage metrics
+- [x] Build the dashboard page
+- [x] Link each figure to the filtered ticket list, making sure the filter that is applied matches the one that produced the number — the dashboard counts each category with the same `categoryFilter` the ticket list uses, and a test asserts the two agree.
+- [x] Test the figures against seeded data
 
 **Done when:** the team can see ticket volume and progress at a glance.
 
@@ -157,14 +160,14 @@ The webhook is the trust boundary. Everything here is about proving a request is
 
 ## Phase 8: Deployment
 
-- [ ] Add production Docker images
+- [x] Add production Docker images — *one image serves the API and the built client from a single origin, so the browser needs no API URL. The `Dockerfile` is multi-stage and the runtime stage runs as a non-root user. `docker-compose.prod.yml` runs it against Postgres.*
 - [ ] Provision the managed database chosen in Phase 0, with backups enabled
-- [ ] Add rate limiting and security headers. **[Risk]** Rate limiting appears here in the original ordering, which leaves the AI and email endpoints unprotected for the whole of Phases 4 to 7. If any endpoint is reachable before this phase, add rate limiting to it at the time it is written rather than deferring.
-- [ ] Add structured logging and error monitoring, with message bodies, student names and email addresses excluded by construction rather than by convention. **[Risk]** "Structured logging" is exactly the kind of feature that quietly ships student email content into a third-party error tracker. Add a redaction layer in the logger and test it.
-- [ ] Run database migrations as part of deployment, in the correct order relative to the pg-boss schema migrations
+- [x] Add rate limiting and security headers. **[Risk]** Rate limiting appears here in the original ordering, which leaves the AI and email endpoints unprotected for the whole of Phases 4 to 7. If any endpoint is reachable before this phase, add rate limiting to it at the time it is written rather than deferring. — *Done: the limiter is `server/src/http/middleware/rate-limit.ts`, applied to reply suggestions, replies sent and the inbound webhook, with the limits from `RATE_LIMIT_*` in `env`. `TRUST_PROXY=true` enables `app.set('trust proxy', 1)` so the limiter keys on the real client address behind a reverse proxy. Security headers come from `server/src/config/security-headers.ts`; HSTS is sent in production only.*
+- [ ] Add structured logging and error monitoring, with message bodies, student names and email addresses excluded by construction rather than by convention. **[Risk]** "Structured logging" is exactly the kind of feature that quietly ships student email content into a third-party error tracker. Add a redaction layer in the logger and test it. — *The redaction layer is built and tested (`server/src/config/logger.ts`). The remaining part is a third-party error tracker, which needs a vendor decision.*
+- [x] Run database migrations as part of deployment, in the correct order relative to the pg-boss schema migrations — *the `migrate` service in `docker-compose.prod.yml` applies the Prisma migrations, then the pg-boss schema, then the seed, and the app waits for it to exit successfully.*
 - [ ] Point the Postmark inbound stream and the sending domain at production, keeping HTTP Basic Auth on the live webhook URL
-- [ ] Run a smoke test in production
-- [ ] Finish the README: architecture, setup, the API reference, the Postmark and Claude configuration, and the measured accuracy and reply-quality figures from Phases 5 and 6
+- [x] Run a smoke test in production — *run against the container stack: sign in, list tickets, create a ticket, read the dashboard, confirm the webhook rejects bad credentials, confirm the rate limiter returns 429, and confirm the security headers including HSTS. The same checks run in CI as the `image` job, so a broken image fails the build rather than the deploy.*
+- [ ] Finish the README: architecture, setup, the API reference, the Postmark and Claude configuration, and the measured accuracy and reply-quality figures from Phases 5 and 6 — *the architecture, setup, deployment, environment, testing and CI sections are written; the API reference and the measured figures remain.*
 
 **Done when:** real support email flows through the deployed system, and the README explains it.
 

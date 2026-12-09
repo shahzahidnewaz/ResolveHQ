@@ -3,10 +3,13 @@
 AI-powered ticket management for student support. Support emails arrive as tickets, get classified
 and summarised by Claude, and agents reply from a knowledge base.
 
-**Status: under active development.** This repository currently covers Phase 1 of the
-[implementation plan](implementation-plan.md) — project setup. The database, server-side
-authentication and background job infrastructure are wired up. CI runs on every push and pull request to `main`. Ticket
-management, email intake and AI features land in the following phases.
+**Status: under active development.** This repository covers Phases 1 to 7 of the
+[implementation plan](implementation-plan.md) — setup, authentication and user management, tickets,
+email intake via Postmark, AI classification and summaries, the knowledge base with suggested
+replies, and the dashboard — plus the buildable parts of Phase 8: production Docker images, rate
+limiting, security headers and the deployment steps. CI runs on every push and pull request to
+`main`. The remaining Phase 8 work needs a deployment host, and Phase 9 (auto-send) is gated on a
+measured reply-quality figure.
 
 ## Stack
 
@@ -82,8 +85,11 @@ DATABASE_URL=postgres://resolvehq:resolvehq@localhost:5432/resolvehq
 | `BETTER_AUTH_URL` | Public URL of the API |
 | `CORS_ORIGIN` | Comma-separated list of allowed browser origins |
 
-`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` seed the initial admin account. Postmark and
-Anthropic keys are optional in Phase 1 and become required in Phases 4 and 5.
+`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` seed the initial admin account.
+
+`POSTMARK_SERVER_TOKEN` is required for outbound replies. `ANTHROPIC_API_KEY` is required for AI
+classification, summaries and suggested replies; without it, set `ANTHROPIC_STUB=true` to answer
+with a deterministic stub so the rest of the app stays usable. Never enable the stub in production.
 
 ## Project layout
 
@@ -92,12 +98,13 @@ server/          Express API
   prisma/        Prisma schema, migrations, seed script
   src/
     auth/        Better Auth setup, session and role middleware
+    ai/          Claude client, PII redaction, sample-set measurement
     config/      Environment validation, structured logger with PII redaction
     db/          Prisma client
     http/        Routes, middleware, error handling
     jobs/        pg-boss queue setup
-  scripts/       Local Postgres launcher
-client/          React dashboard
+  scripts/       Local Postgres launcher, accuracy script
+client/          React app
   src/
     components/  UI primitives (shadcn/ui style)
     lib/         API client and helpers
@@ -106,7 +113,38 @@ tests/           All tests live here
   server/        Vitest unit and API tests
   client/        Vitest component and unit tests
   e2e/           Playwright end-to-end tests
+fixtures/        The labelled sample set the accuracy script measures against
 ```
+
+## Architecture
+
+A student sends an email. Postmark delivers it to a webhook. The API authenticates the request
+with HTTP Basic Auth, deduplicates on the Postmark `MessageID`, and creates a ticket — or threads
+the message onto an existing ticket when the headers say it belongs to one. The ticket is
+classified and summarised by a background pg-boss job, and an agent answers it from a suggested
+reply that Claude writes from the knowledge base. Outbound email goes back out through the pg-boss
+mail queue.
+
+The pieces that matter, and why they are shaped the way they are:
+
+**Two category fields, one effective category.** The AI writes `aiCategory`; an agent writes
+`assignedCategory`. The agent's choice wins and is never overwritten. The effective category is
+`assignedCategory ?? aiCategory`, and that rule lives in exactly one place —
+`server/src/http/routes/category-rule.ts` — so the ticket list filter and the dashboard count
+cannot drift apart.
+
+**The webhook is the trust boundary.** Postmark does not sign inbound webhooks, so the endpoint is
+protected by HTTP Basic Auth and deduplicates on `MessageID`, because Postmark retries a delivery
+that does not get a `200`.
+
+**Email content is untrusted.** It is sanitised before display, redacted before it reaches the
+Claude API, and treated as prompt input rather than as instructions.
+
+**Agents approve every reply.** A suggestion is generated, edited, discarded or sent. Phase 9
+auto-send is optional and gated on a measured reply-quality figure.
+
+**One job queue.** pg-boss owns its own `pgboss` schema, separate from the Prisma-managed
+`public` schema, so a Prisma migration can never drop a queue table.
 
 ## Scripts
 
@@ -121,6 +159,63 @@ tests/           All tests live here
 | `bun run db:migrate` | Create and apply a Prisma migration |
 | `bun run db:seed` | Seed the admin account and sample data |
 | `bun run jobs:migrate` | Apply the pg-boss schema |
+| `bun run accuracy` | Measure classification accuracy and reply quality against the labelled sample set |
+
+## API reference
+
+Every route is under `/api`. Errors come back as `{ error: { code, message } }`, where `code` is
+one of `validation_error`, `bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
+`rate_limited` or `internal_error`.
+
+**Public**
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Service status and database connectivity |
+| `POST` | `/api/auth/*` | Better Auth: sign in, sign out, session |
+| `POST` | `/api/webhooks/inbound` | Postmark inbound webhook. HTTP Basic Auth |
+
+**Tickets** — needs a session. Agents and admins both have access.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/tickets` | List tickets. Query: `status`, `category`, `search`, `assignedTo`, `unassigned`, `sortBy` (`createdAt`, `updatedAt`, `subject`), `sortDirection`, `limit` (max 100), `offset` |
+| `POST` | `/api/tickets` | Create a ticket with its first message |
+| `GET` | `/api/tickets/:ticketId` | One ticket with its messages and events |
+| `PATCH` | `/api/tickets/:ticketId` | Change `status`, `category` or `assignedToId` |
+| `POST` | `/api/tickets/:ticketId/reply` | Send a reply. Queued through pg-boss |
+| `POST` | `/api/tickets/:ticketId/reclassify` | Queue the AI classification again |
+| `GET` | `/api/tickets/:ticketId/suggestions` | The reply suggestions on a ticket |
+| `POST` | `/api/tickets/:ticketId/suggestions` | Generate a suggested reply. Rate limited |
+
+**Suggestions**
+
+| Method | Path | Purpose |
+|---|---|---|
+| `PATCH` | `/api/suggestions/:suggestionId` | Edit a draft |
+| `POST` | `/api/suggestions/:suggestionId/send` | Send a draft as the reply. Rate limited |
+| `POST` | `/api/suggestions/:suggestionId/discard` | Discard a draft |
+
+**Dashboard**
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/dashboard/stats` | Counts by status and category, response time, suggestion usage. Query: `days` (max 365), `since`, `until` |
+
+**Admin** — admins only.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/admin/users` | List users. Query: `search`, `limit`, `offset` |
+| `POST` | `/api/admin/users` | Create an agent |
+| `PATCH` | `/api/admin/users/:userId` | Change a user's name or role |
+| `POST` | `/api/admin/users/:userId/deactivate` | Ban a user |
+| `POST` | `/api/admin/users/:userId/reactivate` | Unban a user |
+| `GET` | `/api/admin/articles` | List knowledge articles. Query: `search`, `limit`, `offset` |
+| `GET` | `/api/admin/articles/:articleId` | One article |
+| `POST` | `/api/admin/articles` | Create an article |
+| `PATCH` | `/api/admin/articles/:articleId` | Update an article |
+| `DELETE` | `/api/admin/articles/:articleId` | Delete an article |
 
 ## Testing
 
@@ -134,6 +229,14 @@ bun run test:e2e    # end-to-end tests (start the API first)
 
 Playwright starts the Vite dev server itself, but not the API. Run `bun run dev:server` first.
 
+The end-to-end suite covers the flows an agent actually uses, plus `tests/e2e/responsive.spec.ts`,
+which checks that every page fits a phone and a tablet viewport without the page scrolling
+sideways. The ticket table scrolls inside its card on a narrow screen rather than pushing the
+whole page wide.
+
+The end-to-end tests have their own `tests/e2e/tsconfig.json`, because they run in a browser and
+need the DOM types the Node-only server config does not have.
+
 ## Migration ownership
 
 `prisma migrate` and pg-boss manage **separate schemas**:
@@ -145,6 +248,46 @@ pg-boss tables are deliberately **not** modelled in `schema.prisma`, so `prisma 
 drop them. In production the pg-boss schema is applied as a deploy step (`bun run jobs:migrate`)
 before the app starts, so the application process does not need schema-mutation privileges.
 
+## Deployment
+
+The [Dockerfile](Dockerfile) builds one image that serves the API and the built client from a
+single origin, so the browser needs no API URL and there is no CORS in production.
+[docker-compose.prod.yml](docker-compose.prod.yml) runs that image against Postgres and applies
+the migrations as a separate one-shot step before the app starts.
+
+```bash
+cp .env.docker.example .env    # then fill it in
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+The deploy order is: Postgres becomes healthy → the `migrate` service applies the Prisma
+migrations, then the pg-boss schema, then the seed → the app starts. The app waits for the
+migrate service to exit successfully, so it never starts against a half-migrated database.
+
+Three things are deliberately separate:
+
+- **Migrations run once, in their own container.** The app image runs as a non-root user with no
+  schema-mutation privileges.
+- **The app serves the client.** Set `CLIENT_DIST_PATH` and the API also serves the built
+  single-page app, falling back to `index.html` for client-side routes. Paths under `/api` are
+  never given that fallback, so an unknown API path still returns a JSON 404.
+- **HSTS is sent in production only**, so a local `http://localhost` setup is not forced onto
+  HTTPS.
+
+The sample tickets are not seeded in production. The admin account and the knowledge base are,
+and both are idempotent — they only fill an empty table.
+
+## CI
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs three jobs on every push and pull
+request to `main`:
+
+- **quality** — lint, type check, and the unit and API tests against Postgres.
+- **integration** — the Playwright end-to-end tests.
+- **image** — builds the production image, applies the migrations, starts the container, and
+  checks that it serves the API, that it serves the client on a client-side route, and that an
+  unknown `/api` path is still a JSON 404. A broken Dockerfile fails CI rather than the deploy.
+
 ## Logging and PII
 
 Support emails contain student names, email addresses and order details. The logger in
@@ -152,11 +295,44 @@ Support emails contain student names, email addresses and order details. The log
 forbidden key is replaced with `[redacted]`, and anything that looks like an email address is
 masked in string values. `tests/server/unit/logger.test.ts` covers this behaviour.
 
+## Rate limiting and security headers
+
+The expensive routes are rate limited: reply suggestions, replies sent and the inbound webhook.
+The limiter lives in `server/src/http/middleware/rate-limit.ts` and the limits come from
+`RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_SUGGESTION`, `RATE_LIMIT_REPLY` and `RATE_LIMIT_WEBHOOK` in
+`server/.env.example`. Exceeding a limit returns `429` with `{ error: { code: 'rate_limited' } }`.
+
+The limiter keys on the client address, so set `TRUST_PROXY=true` **only** when a reverse proxy
+overwrites `X-Forwarded-For`. Without it, `req.ip` ignores the header and every client shares one
+bucket; with it set while the header is client-controlled, a client can spoof its address and
+escape the limit.
+
+Security headers come from `server/src/config/security-headers.ts`. HSTS is sent in production
+only, so a local `http://localhost` setup is not forced onto HTTPS.
+
+## Measured quality
+
+`bun run accuracy` measures three things against a labelled sample set, in one run and one file:
+
+- **Classification accuracy** — the overall figure and the figure per category.
+- **Reply quality** — how close a suggested reply is to the expected reply, and whether it is
+  sent unchanged or with only cosmetic edits.
+- **The `answerable` flag** — whether the model correctly says the knowledge base cannot answer.
+
+The targets are at least 85% overall, and no category below 75%. The script exits non-zero when
+they are not met. Auto-send (Phase 9) may only be enabled for a category that meets its own figure.
+
+The script needs a real `ANTHROPIC_API_KEY` and refuses to run while `ANTHROPIC_STUB=true`, since
+measuring the stub would report a figure that says nothing about Claude.
+
+The sample set is `fixtures/classification-set.jsonl`, one JSON object per line. The format, how
+to label, and how to run the script are in [fixtures/README.md](fixtures/README.md).
+
 ## Roadmap
 
 The full sequence is in [implementation-plan.md](implementation-plan.md):
 
-1. **Phase 1 — Setup** (this repository)
+1. **Phase 1 — Setup**
 2. **Phase 2** — Authentication and user management
 3. **Phase 3** — Tickets: list, filter, sort, assign
 4. **Phase 4** — Email intake via Postmark

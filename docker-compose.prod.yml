@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: resolvehq
+      POSTGRES_PASSWORD: resolvehq
+      POSTGRES_DB: resolvehq
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U resolvehq -d resolvehq']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      target: runtime
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://resolvehq:resolvehq@postgres:5432/resolvehq
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    command: >
+      sh -c "cd server
+      && ./node_modules/.bin/prisma migrate deploy
+      && bun run src/scripts/pg-boss-migrate.ts
+      && bun run prisma/seed.ts"
+
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://resolvehq:resolvehq@postgres:5432/resolvehq
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_STUB: 'false'
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      POSTMARK_INBOUND_USERNAME: ${POSTMARK_INBOUND_USERNAME:-}
+      POSTMARK_INBOUND_PASSWORD: ${POSTMARK_INBOUND_PASSWORD:-}
+      CLIENT_DIST_PATH: /app/client/dist
+      TRUST_PROXY: 'true'
+    ports:
+      - '${APP_PORT:-3000}:3000'
+
+volumes:
+  postgres_data:

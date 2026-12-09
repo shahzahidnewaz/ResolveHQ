@@ -134,3 +134,89 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  image:
+    name: Production image
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: resolvehq
+          POSTGRES_PASSWORD: resolvehq
+          POSTGRES_DB: resolvehq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U resolvehq -d resolvehq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: resolvehq:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Apply the migrations
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL=postgres://resolvehq:resolvehq@localhost:5432/resolvehq \
+            -e BETTER_AUTH_SECRET=ci-secret-value-that-is-at-least-32-characters-long \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CORS_ORIGIN=http://localhost:3000 \
+            -w /app/server \
+            resolvehq:ci \
+            sh -c "./node_modules/.bin/prisma migrate deploy
+                   && bun run src/scripts/pg-boss-migrate.ts"
+
+      - name: Start the image
+        run: |
+          docker run -d --name resolvehq-ci -p 3000:3000 --network host \
+            -e DATABASE_URL=postgres://resolvehq:resolvehq@localhost:5432/resolvehq \
+            -e BETTER_AUTH_SECRET=ci-secret-value-that-is-at-least-32-characters-long \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CORS_ORIGIN=http://localhost:3000 \
+            -e CLIENT_DIST_PATH=/app/client/dist \
+            resolvehq:ci
+
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health > /dev/null; then
+              echo "The image is serving the API"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The image did not start in time"
+          docker logs resolvehq-ci
+          exit 1
+
+      - name: Check the client is served
+        run: |
+          curl -fsS http://localhost:3000/ | grep -qi "<!doctype html"
+          curl -fsS http://localhost:3000/tickets | grep -qi "<!doctype html"
+          echo "The image serves the client"
+
+      - name: Check an unknown API path is still a JSON 404
+        run: |
+          status=$(curl -s -o /tmp/body -w '%{http_code}' http://localhost:3000/api/does-not-exist)
+          test "$status" = "404"
+          grep -q '"code":"not_found"' /tmp/body
+          echo "The API 404 is intact"
+
+      - name: Container logs
+        if: ${{ !cancelled() }}
+        run: docker logs resolvehq-ci

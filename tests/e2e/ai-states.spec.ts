@@ -1,4 +1,10 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+  type Page,
+} from '@playwright/test';
 
 const adminEmail = process.env.SEED_ADMIN_EMAIL;
 const adminPassword = process.env.SEED_ADMIN_PASSWORD;
@@ -7,6 +13,10 @@ test.skip(
   !adminEmail || !adminPassword,
   'SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set; run `bun run db:seed`',
 );
+
+async function readJson<T>(response: APIResponse): Promise<T> {
+  return JSON.parse(await response.text()) as T;
+}
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -34,7 +44,7 @@ async function createTicket(request: APIRequestContext, cookie: string, subject:
     },
   });
   expect(response.status()).toBe(201);
-  return response.json();
+  return readJson<{ ticket: { id: string } }>(response);
 }
 
 test.describe('the AI panel on a ticket', () => {

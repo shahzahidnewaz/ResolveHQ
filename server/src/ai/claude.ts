@@ -43,11 +43,19 @@ export type ClaudeResult<T> = ClaudeSuccess<T> | ClaudeFailure;
 
 export type ClaudeRequest<T> = {
   system?: string;
+  systemBlocks?: SystemBlock[];
   prompt: string;
   schema: z.ZodType<T>;
   model?: string;
   maxTokens?: number;
   temperature?: number;
+  cacheControl?: { type: 'ephemeral' };
+};
+
+export type SystemBlock = {
+  type: 'text';
+  text: string;
+  cache_control?: { type: 'ephemeral' };
 };
 
 export type ClaudeTransport = {
@@ -181,7 +189,11 @@ export async function completeWithClaude<T>(
     const response = await client.messages.parse({
       model,
       max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
-      ...(request.system ? { system: request.system } : {}),
+      ...(request.system
+        ? { system: request.system }
+        : request.systemBlocks
+          ? { system: request.systemBlocks }
+          : {}),
       ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
       messages: [{ role: 'user', content: request.prompt }],
       output_config: {

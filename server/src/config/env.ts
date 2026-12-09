@@ -31,6 +31,16 @@ const envSchema = z.object({
   ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
   ANTHROPIC_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(2),
+  ANTHROPIC_STUB: z.enum(['true', 'false']).optional(),
+
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  RATE_LIMIT_SUGGESTION: z.coerce.number().int().positive().default(10),
+  RATE_LIMIT_REPLY: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_WEBHOOK: z.coerce.number().int().positive().default(120),
+
+  TRUST_PROXY: z.enum(['true', 'false']).optional(),
+
+  CLIENT_DIST_PATH: z.string().optional(),
 
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });

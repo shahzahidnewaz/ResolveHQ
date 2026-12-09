@@ -23,6 +23,23 @@ const newEmailSample = loadSample('new-email.json');
 const replySample = loadSample('reply-with-in-reply-to.json');
 const autoReplySample = loadSample('auto-reply.json');
 
+const run = Date.now();
+const studentEmail = `priya.raman-${run}@example.edu`;
+
+function withSender(payload: Record<string, unknown>, email: string): Record<string, unknown> {
+  const headers = (payload.Headers as Array<{ Name: string; Value: string }>).map((header) => ({
+    Name: header.Name,
+    Value: header.Name.toLowerCase() === 'from' ? `Priya Raman <${email}>` : header.Value,
+  }));
+
+  return {
+    ...payload,
+    From: `Priya Raman <${email}>`,
+    FromFull: { ...(payload.FromFull as object), Email: email },
+    Headers: headers,
+  };
+}
+
 const post = (payload: unknown, headers: Record<string, string> = {}) =>
   request(app)
     .post('/api/webhooks/inbound')
@@ -78,7 +95,7 @@ async function cleanUp() {
   await prisma.ticket.deleteMany({
     where: {
       studentEmail: {
-        in: ['priya.raman@example.edu', 'no-reply@support.example.edu'],
+        in: [studentEmail, 'no-reply@support.example.edu'],
       },
     },
   });
@@ -91,7 +108,7 @@ afterAll(async () => {
 
 describe('saved sample payloads', () => {
   it('turns the saved new email sample into a ticket', async () => {
-    const response = await postAuthenticated(newEmailSample);
+    const response = await postAuthenticated(withSender(newEmailSample, studentEmail));
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('created');
@@ -105,7 +122,7 @@ describe('saved sample payloads', () => {
     });
 
     expect(ticket.subject).toBe('Cannot log in to my course');
-    expect(ticket.studentEmail).toBe('priya.raman@example.edu');
+    expect(ticket.studentEmail).toBe(studentEmail);
     expect(ticket.studentName).toBe('Priya Raman');
     expect(ticket.messages).toHaveLength(1);
     expect(ticket.messages[0]!.direction).toBe('inbound');
@@ -114,7 +131,7 @@ describe('saved sample payloads', () => {
   });
 
   it('queues the new ticket for classification', async () => {
-    const response = await postAuthenticated(newEmailSample);
+    const response = await postAuthenticated(withSender(newEmailSample, studentEmail));
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('created');
@@ -126,11 +143,11 @@ describe('saved sample payloads', () => {
   });
 
   it('threads the saved reply sample into the ticket from the new email sample', async () => {
-    const first = await postAuthenticated(newEmailSample);
+    const first = await postAuthenticated(withSender(newEmailSample, studentEmail));
     expect(first.status).toBe(200);
     createdTicketIds.push(first.body.ticketId);
 
-    const second = await postAuthenticated(replySample);
+    const second = await postAuthenticated(withSender(replySample, studentEmail));
 
     expect(second.status).toBe(200);
     expect(second.body.status).toBe('threaded');
@@ -165,30 +182,30 @@ describe('saved sample payloads', () => {
   });
 
   it('treats a replay of the saved new email sample as a duplicate', async () => {
-    const first = await postAuthenticated(newEmailSample);
+    const first = await postAuthenticated(withSender(newEmailSample, studentEmail));
     expect(first.status).toBe(200);
     createdTicketIds.push(first.body.ticketId);
 
-    const second = await postAuthenticated(newEmailSample);
+    const second = await postAuthenticated(withSender(newEmailSample, studentEmail));
 
     expect(second.status).toBe(200);
     expect(second.body.status).toBe('duplicate');
     expect(second.body.ticketId).toBe(first.body.ticketId);
 
     const tickets = await prisma.ticket.count({
-      where: { studentEmail: 'priya.raman@example.edu' },
+      where: { studentEmail },
     });
 
     expect(tickets).toBe(1);
   });
 
   it('rejects the saved new email sample without credentials', async () => {
-    const response = await post(newEmailSample);
+    const response = await post(withSender(newEmailSample, studentEmail));
 
     expect(response.status).toBe(401);
 
     const tickets = await prisma.ticket.count({
-      where: { studentEmail: 'priya.raman@example.edu' },
+      where: { studentEmail },
     });
 
     expect(tickets).toBe(0);

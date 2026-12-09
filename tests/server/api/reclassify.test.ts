@@ -52,7 +52,7 @@ const reclassify = (ticketId: string, cookie: string[] = adminCookie) =>
   request(app).post(`/api/tickets/${ticketId}/reclassify`).set('Cookie', cookie).send({});
 
 beforeAll(async () => {
-  await startBoss();
+  await startBoss({ workers: false });
 
   const boss = getBoss();
   const originalSend = boss.send.bind(boss);

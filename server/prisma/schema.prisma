@@ -193,8 +193,8 @@ model ReplySuggestion {
   ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   body      String
   status    SuggestionStatus @default(pending)
-  retrievedArticleIds String[]
-  articlesClearedThreshold Boolean @default(false)
+  citedArticleIds String[]
+  answerable Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

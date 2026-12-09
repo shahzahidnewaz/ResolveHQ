@@ -34,8 +34,10 @@ export async function ensureQueues(instance: PgBoss): Promise<void> {
   await Promise.all(Object.values(JOB_QUEUES).map((queue) => instance.createQueue(queue)));
 }
 
-export async function startBoss(): Promise<PgBoss> {
+export async function startBoss(options: { workers?: boolean } = {}): Promise<PgBoss> {
   if (boss) return boss;
+
+  const withWorkers = options.workers ?? true;
 
   boss = createBoss();
 
@@ -49,10 +51,12 @@ export async function startBoss(): Promise<PgBoss> {
 
   await ensureQueues(boss);
 
-  registerSendEmailWorker(boss);
-  registerClassifyWorker(boss);
+  if (withWorkers) {
+    registerSendEmailWorker(boss);
+    registerClassifyWorker(boss);
+  }
 
-  logger.info('pg-boss started', { schema: PGBOSS_SCHEMA });
+  logger.info('pg-boss started', { schema: PGBOSS_SCHEMA, workers: withWorkers });
   return boss;
 }
 

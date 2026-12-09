@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   TICKET_CATEGORIES,
   TICKET_STATUSES,
+  knowledgeApi,
+  suggestionsApi,
   ticketsApi,
   type TicketCategory,
   type TicketStatus,
@@ -13,6 +15,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
 import { AiPanel } from '../components/ai-panel.tsx';
+import { SuggestionPanel } from '../components/suggestion-panel.tsx';
 import {
   Card,
   CardContent,
@@ -33,6 +36,17 @@ export function TicketDetailPage() {
     queryKey: ['ticket', ticketId],
     queryFn: () => ticketsApi.get(ticketId),
     enabled: ticketId !== '',
+  });
+
+  const suggestions = useQuery({
+    queryKey: ['suggestions', ticketId],
+    queryFn: () => suggestionsApi.list(ticketId),
+    enabled: ticketId !== '',
+  });
+
+  const articles = useQuery({
+    queryKey: ['knowledge', 'articles'],
+    queryFn: () => knowledgeApi.list({ limit: 100 }),
   });
 
   const update = useMutation({
@@ -74,6 +88,55 @@ export function TicketDetailPage() {
     },
     onError: (cause) => {
       setError(cause instanceof Error ? cause.message : 'Could not start the reclassification.');
+    },
+  });
+
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+
+  const generateSuggestion = useMutation({
+    mutationFn: () => suggestionsApi.generate(ticketId),
+    onSuccess: async () => {
+      setSuggestionError(null);
+      await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
+    },
+    onError: (cause) => {
+      setSuggestionError(cause instanceof Error ? cause.message : 'Could not draft a reply.');
+    },
+  });
+
+  const sendSuggestion = useMutation({
+    mutationFn: ({ suggestionId, body }: { suggestionId: string; body: string }) =>
+      suggestionsApi.send(suggestionId, { body }),
+    onSuccess: async () => {
+      setSuggestionError(null);
+      await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
+      await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
+    },
+    onError: (cause) => {
+      setSuggestionError(cause instanceof Error ? cause.message : 'Could not send the reply.');
+    },
+  });
+
+  const saveSuggestion = useMutation({
+    mutationFn: ({ suggestionId, body }: { suggestionId: string; body: string }) =>
+      suggestionsApi.edit(suggestionId, { body }),
+    onSuccess: async () => {
+      setSuggestionError(null);
+      await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
+    },
+    onError: (cause) => {
+      setSuggestionError(cause instanceof Error ? cause.message : 'Could not save the draft.');
+    },
+  });
+
+  const discardSuggestion = useMutation({
+    mutationFn: (suggestionId: string) => suggestionsApi.discard(suggestionId),
+    onSuccess: async () => {
+      setSuggestionError(null);
+      await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
+    },
+    onError: (cause) => {
+      setSuggestionError(cause instanceof Error ? cause.message : 'Could not discard the draft.');
     },
   });
 
@@ -201,6 +264,29 @@ export function TicketDetailPage() {
             summaryStatus={data.summaryStatus}
             onReclassify={() => reclassify.mutate()}
             reclassifying={reclassify.isPending}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Suggested reply</CardTitle>
+          <CardDescription>
+            Drafted from the knowledge base. Nothing is sent until you send it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SuggestionPanel
+            suggestions={suggestions.data?.suggestions ?? []}
+            articles={articles.data?.articles ?? []}
+            generating={generateSuggestion.isPending}
+            sending={sendSuggestion.isPending}
+            saving={saveSuggestion.isPending}
+            onGenerate={() => generateSuggestion.mutate()}
+            onSave={(suggestionId, body) => saveSuggestion.mutate({ suggestionId, body })}
+            onSend={(suggestionId, body) => sendSuggestion.mutate({ suggestionId, body })}
+            onDiscard={(suggestionId) => discardSuggestion.mutate(suggestionId)}
+            error={suggestionError}
           />
         </CardContent>
       </Card>

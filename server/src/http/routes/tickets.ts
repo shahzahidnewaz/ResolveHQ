@@ -8,6 +8,9 @@ import { AiStatus, TicketCategory, TicketStatus } from '../../generated/prisma/e
 import { getBoss, hasBoss } from '../../jobs/boss.ts';
 import { queueSendEmail } from '../../jobs/send-email.ts';
 import { queueClassifyTicket } from '../../jobs/classify-ticket.ts';
+import { createRateLimiter } from '../middleware/rate-limit.ts';
+import { env } from '../../config/env.ts';
+import { categoryFilter } from './category-rule.ts';
 import type { Prisma, Ticket } from '../../generated/prisma/client.ts';
 
 export const ticketsRouter: Router = Router();
@@ -30,6 +33,12 @@ const listQuerySchema = z.object({
 });
 
 const ticketIdSchema = z.object({ ticketId: z.string().trim().min(1) });
+
+const replyLimiter = createRateLimiter({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  limit: env.RATE_LIMIT_REPLY,
+  message: 'Too many replies sent, try again shortly',
+});
 
 const createBodySchema = z.object({
   subject: z.string().trim().min(1).max(300),
@@ -111,6 +120,8 @@ function toTicketSummary(ticket: TicketWithAssignee): TicketSummary {
   };
 }
 
+export { categoryFilter } from './category-rule.ts';
+
 function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereInput {
   const where: Prisma.TicketWhereInput = {};
 
@@ -119,13 +130,7 @@ function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereI
   if (query.unassigned) where.assignedToId = null;
 
   if (query.category) {
-    where.OR = [
-      { assignedCategory: query.category as Ticket['assignedCategory'] },
-      {
-        assignedCategory: null,
-        aiCategory: query.category as Ticket['aiCategory'],
-      },
-    ];
+    where.OR = categoryFilter(query.category as TicketCategory).OR;
   }
 
   if (query.search) {
@@ -331,7 +336,7 @@ ticketsRouter.post('/:ticketId/reclassify', async (req, res, next) => {
   }
 });
 
-ticketsRouter.post('/:ticketId/reply', async (req, res, next) => {
+ticketsRouter.post('/:ticketId/reply', replyLimiter, async (req, res, next) => {
   try {
     const { ticketId } = ticketIdSchema.parse(req.params);
     const body = replyBodySchema.parse(req.body);

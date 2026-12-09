@@ -21,7 +21,8 @@
     "jobs:migrate": "bun run src/scripts/pg-boss-migrate.ts",
     "postgres:start": "bun run scripts/postgres.ts start",
     "postgres:stop": "bun run scripts/postgres.ts stop",
-    "postgres:status": "bun run scripts/postgres.ts status"
+    "postgres:status": "bun run scripts/postgres.ts status",
+    "accuracy": "bun run scripts/accuracy.ts"
   },
   "prisma": {
     "seed": "bun run prisma/seed.ts"

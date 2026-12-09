@@ -10,7 +10,7 @@
     "dev:server": "bun run --filter server dev",
     "dev:client": "bun run --filter client dev",
     "build": "bun run --filter '*' build",
-    "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p tsconfig.json",
+    "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/e2e/tsconfig.json",
     "lint": "oxlint server/src client/src tests",
     "format": "bun run --filter '*' format && prettier --write \"tests/**/*.{ts,tsx}\"",
     "test": "bun run --filter '*' test",
@@ -25,6 +25,7 @@
     "db:seed": "bun run --filter server db:seed",
     "db:studio": "bun run --filter server db:studio",
     "jobs:migrate": "bun run --filter server jobs:migrate",
+    "accuracy": "bun run --filter server accuracy",
     "setup": "bun install && bun run db:generate"
   },
   "engines": {

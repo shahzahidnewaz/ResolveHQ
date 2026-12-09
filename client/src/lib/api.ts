@@ -173,6 +173,50 @@ export const ticketsApi = {
     ),
 };
 
+export type SuggestionStatus = 'pending' | 'edited' | 'sent' | 'discarded';
+
+export type ReplySuggestion = {
+  id: string;
+  ticketId: string;
+  body: string;
+  status: SuggestionStatus;
+  answerable: boolean;
+  citedArticleIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const suggestionsApi = {
+  list: (ticketId: string) =>
+    request<{ suggestions: ReplySuggestion[] }>(
+      `/api/tickets/${encodeURIComponent(ticketId)}/suggestions`,
+    ),
+
+  generate: (ticketId: string) =>
+    request<{ suggestion: ReplySuggestion }>(
+      `/api/tickets/${encodeURIComponent(ticketId)}/suggestions`,
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+
+  edit: (suggestionId: string, body: { body: string }) =>
+    request<{ suggestion: ReplySuggestion }>(
+      `/api/suggestions/${encodeURIComponent(suggestionId)}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    ),
+
+  send: (suggestionId: string, body: { body: string }) =>
+    request<{ suggestion: ReplySuggestion; messageId: string; status: string }>(
+      `/api/suggestions/${encodeURIComponent(suggestionId)}/send`,
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+
+  discard: (suggestionId: string) =>
+    request<{ suggestion: ReplySuggestion }>(
+      `/api/suggestions/${encodeURIComponent(suggestionId)}/discard`,
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+};
+
 export type ManagedUser = {
   id: string;
   name: string;
@@ -227,4 +271,76 @@ export const adminApi = {
       `/api/admin/users/${encodeURIComponent(userId)}/reactivate`,
       { method: 'POST', body: JSON.stringify({}) },
     ),
+};
+
+export type KnowledgeArticle = {
+  id: string;
+  title: string;
+  slug: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type KnowledgeArticleList = {
+  articles: KnowledgeArticle[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export const knowledgeApi = {
+  list: (params?: { search?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const suffix = query.toString();
+    return request<KnowledgeArticleList>(`/api/admin/articles${suffix ? `?${suffix}` : ''}`);
+  },
+
+  get: (articleId: string) =>
+    request<{ article: KnowledgeArticle }>(`/api/admin/articles/${encodeURIComponent(articleId)}`),
+
+  create: (body: { title: string; slug: string; content: string }) =>
+    request<{ article: KnowledgeArticle }>('/api/admin/articles', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  update: (articleId: string, body: { title?: string; slug?: string; content?: string }) =>
+    request<{ article: KnowledgeArticle }>(`/api/admin/articles/${encodeURIComponent(articleId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  remove: (articleId: string) =>
+    request<void>(`/api/admin/articles/${encodeURIComponent(articleId)}`, { method: 'DELETE' }),
+};
+
+export type DashboardStats = {
+  range: { days: number; since: string };
+  total: number;
+  statuses: Array<{ status: TicketStatus; count: number }>;
+  categories: Array<{ category: TicketCategory; count: number; unclassified: number }>;
+  responseTime: {
+    averageHours: number | null;
+    medianHours: number | null;
+    resolvedCount: number;
+  };
+  suggestions: {
+    total: number;
+    sent: number;
+    discarded: number;
+    edited: number;
+    pending: number;
+    sentUnchanged: number;
+    sentEdited: number;
+    answerable: number;
+    unanswered: number;
+  };
+};
+
+export const dashboardApi = {
+  stats: (days = 30) => request<DashboardStats>(`/api/dashboard/stats?days=${days}`),
 };

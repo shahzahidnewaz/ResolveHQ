@@ -191,10 +191,17 @@ describe('ticket list API', () => {
 
     expect(response.status).toBe(200);
     const tickets = response.body.tickets as Array<{
-      assignedCategory: string;
+      assignedCategory: string | null;
+      aiCategory: string | null;
     }>;
     expect(tickets.length).toBeGreaterThan(0);
-    expect(tickets.every((ticket) => ticket.assignedCategory === 'TechnicalQuestion')).toBe(true);
+    expect(
+      tickets.every(
+        (ticket) =>
+          ticket.assignedCategory === 'TechnicalQuestion' ||
+          (ticket.assignedCategory === null && ticket.aiCategory === 'TechnicalQuestion'),
+      ),
+    ).toBe(true);
   });
 
   it('falls back to the AI category only while the agent has not chosen one', async () => {

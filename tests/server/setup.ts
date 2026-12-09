@@ -14,3 +14,8 @@ process.env.POSTMARK_INBOUND_PASSWORD ??= 'inbound-password';
 process.env.POSTMARK_SERVER_TOKEN = '';
 process.env.POSTMARK_FROM_EMAIL ??= 'support@example.com';
 process.env.POSTMARK_REPLY_TO ??= 'support@example.com';
+
+process.env.RATE_LIMIT_WINDOW_MS ??= '60000';
+process.env.RATE_LIMIT_SUGGESTION ??= '100000';
+process.env.RATE_LIMIT_REPLY ??= '100000';
+process.env.RATE_LIMIT_WEBHOOK ??= '100000';
