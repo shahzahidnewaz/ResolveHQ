@@ -91,7 +91,9 @@ first run does not change the password in the database.
 
 `POSTMARK_SERVER_TOKEN` is required for outbound replies. `POSTMARK_INBOUND_USERNAME` and
 `POSTMARK_INBOUND_PASSWORD` are the HTTP Basic Auth credentials for the inbound webhook — the
-same values go in the Postmark inbound hook URL.
+same values go in the Postmark inbound hook URL. The full Postmark setup, including the inbound
+stream, the sending domain and the local tunnel, is in
+[docs/postmark-setup.md](docs/postmark-setup.md).
 
 `ANTHROPIC_API_KEY` is required for AI classification, summaries and suggested replies; without
 it, set `ANTHROPIC_STUB=true` to answer with a deterministic stub so the rest of the app stays
@@ -136,7 +138,7 @@ tests/           All tests live here
   client/        Vitest component and unit tests
   e2e/           Playwright end-to-end tests
 fixtures/        The labelled sample set the accuracy script measures against
-docs/            The PII and data-handling policy
+docs/            The PII and data-handling policy, and the Postmark setup guide
 ```
 
 ## Architecture

@@ -34,6 +34,19 @@ Example:
 It also reports the accuracy per category, and fails if any single category falls below 75%.
 Phase 9 auto-send may only be enabled for a category that meets its own 75% figure.
 
+### What the reply-quality figure measures
+
+The score is a token-overlap F1 between the suggested reply and the `referenceAnswer`, and a
+reply counts as usable when the overlap is at least 0.8.
+
+That measures whether the AI says the same thing **in the same words**. It does not check
+whether the reply is factually correct — a reply with the right facts in a different voice
+scores badly. So a low reply-quality figure is a signal to read the mismatches, not a verdict
+on the model: it may mean the AI writes differently from how the reference answers are phrased.
+
+The classification figure and the `answerable` figure are not affected by this. They compare a
+category name and a boolean, so they measure the decision itself.
+
 ## What the set covers
 
 The edge cases named in Phase 0 of the [implementation plan](../implementation-plan.md):
