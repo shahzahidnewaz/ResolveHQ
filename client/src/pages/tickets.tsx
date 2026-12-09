@@ -12,6 +12,7 @@ import {
   TICKET_CATEGORIES,
   TICKET_STATUSES,
   ticketsApi,
+  type AiStatus,
   type TicketCategory,
   type TicketStatus,
   type TicketSummary,
@@ -360,7 +361,7 @@ function CategoryBadge({
 }: {
   assigned: TicketCategory | null;
   ai: TicketCategory | null;
-  status: string;
+  status: AiStatus;
 }) {
   if (status === 'pending' && !assigned) {
     return <Badge variant="outline">Pending</Badge>;

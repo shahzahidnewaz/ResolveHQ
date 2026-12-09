@@ -12,6 +12,7 @@ import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
+import { AiPanel } from '../components/ai-panel.tsx';
 import {
   Card,
   CardContent,
@@ -62,6 +63,17 @@ export function TicketDetailPage() {
     onError: (cause) => {
       setReplySent(false);
       setReplyError(cause instanceof Error ? cause.message : 'Could not send the reply.');
+    },
+  });
+
+  const reclassify = useMutation({
+    mutationFn: () => ticketsApi.reclassify(ticketId),
+    onSuccess: async () => {
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
+    },
+    onError: (cause) => {
+      setError(cause instanceof Error ? cause.message : 'Could not start the reclassification.');
     },
   });
 
@@ -182,12 +194,14 @@ export function TicketDetailPage() {
             ) : null}
           </div>
 
-          {data.aiSummary ? (
-            <div className="mt-6 flex flex-col gap-2">
-              <Label>AI summary</Label>
-              <p className="rounded-md border border-border p-3 text-sm">{data.aiSummary}</p>
-            </div>
-          ) : null}
+          <AiPanel
+            aiCategory={data.aiCategory}
+            aiSummary={data.aiSummary}
+            categoryStatus={data.categoryStatus}
+            summaryStatus={data.summaryStatus}
+            onReclassify={() => reclassify.mutate()}
+            reclassifying={reclassify.isPending}
+          />
         </CardContent>
       </Card>
 

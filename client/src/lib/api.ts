@@ -68,13 +68,16 @@ export const TICKET_CATEGORIES = ['GeneralQuestion', 'TechnicalQuestion', 'Refun
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
+export const AI_STATUSES = ['pending', 'failed', 'complete'] as const;
+export type AiStatus = (typeof AI_STATUSES)[number];
+
 export type TicketSummary = {
   id: string;
   subject: string;
   status: TicketStatus;
   assignedCategory: TicketCategory | null;
   aiCategory: TicketCategory | null;
-  categoryStatus: string;
+  categoryStatus: AiStatus;
   assignedToId: string | null;
   assignedToName: string | null;
   studentEmail: string;
@@ -100,7 +103,7 @@ export type TicketEvent = {
 
 export type TicketDetail = TicketSummary & {
   aiSummary: string | null;
-  summaryStatus: string;
+  summaryStatus: AiStatus;
   messages: TicketMessage[];
   events: TicketEvent[];
 };
@@ -161,6 +164,12 @@ export const ticketsApi = {
         method: 'POST',
         body: JSON.stringify(body),
       },
+    ),
+
+  reclassify: (ticketId: string) =>
+    request<{ ticketId: string; status: string }>(
+      `/api/tickets/${encodeURIComponent(ticketId)}/reclassify`,
+      { method: 'POST', body: JSON.stringify({}) },
     ),
 };
 

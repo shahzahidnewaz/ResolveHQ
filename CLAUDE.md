@@ -8,7 +8,13 @@ ResolveHQ is an AI-powered ticket management system for student support: emails 
 
 ## Current state
 
-Project setup (Phase 1) is largely in place. Auth is configured on the server and the database schema covers later phases, but there is no login UI, user management, ticket API, email intake or AI code yet. Check the code before assuming a feature exists.
+Phases 1 to 4 are done: setup, auth and user management, tickets, and email intake with the
+Postmark webhook. Phase 5 (AI classification and summaries) is nearly done — the Claude client,
+PII redaction, the background classification job, the two-field category rule and the summary
+generation are in place, and the UI shows the pending, failed and complete states with a manual
+reclassify action. Still to come in Phase 5: the accuracy script over the labelled sample set.
+The knowledge base, suggested replies and dashboard have not been started. Check the code before
+assuming a feature exists.
 
 ## Layout
 

@@ -4,9 +4,10 @@ import { fromPrisma } from 'pg-boss/dist/adapters/index.js';
 import { prisma } from '../../db/prisma.ts';
 import { requireAuth } from '../../auth/middleware.ts';
 import { AppError } from '../errors.ts';
-import { TicketCategory, TicketStatus } from '../../generated/prisma/enums.ts';
+import { AiStatus, TicketCategory, TicketStatus } from '../../generated/prisma/enums.ts';
 import { getBoss, hasBoss } from '../../jobs/boss.ts';
 import { queueSendEmail } from '../../jobs/send-email.ts';
+import { queueClassifyTicket } from '../../jobs/classify-ticket.ts';
 import type { Prisma, Ticket } from '../../generated/prisma/client.ts';
 
 export const ticketsRouter: Router = Router();
@@ -62,7 +63,7 @@ export type TicketSummary = {
   status: string;
   assignedCategory: string | null;
   aiCategory: string | null;
-  categoryStatus: string;
+  categoryStatus: AiStatus;
   assignedToId: string | null;
   assignedToName: string | null;
   studentEmail: string;
@@ -73,7 +74,7 @@ export type TicketSummary = {
 
 export type TicketDetail = TicketSummary & {
   aiSummary: string | null;
-  summaryStatus: string;
+  summaryStatus: AiStatus;
   messages: Array<{
     id: string;
     direction: string;
@@ -283,6 +284,48 @@ ticketsRouter.patch('/:ticketId', async (req, res, next) => {
     });
 
     res.json({ ticket: toTicketSummary(updated as TicketWithAssignee) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+ticketsRouter.post('/:ticketId/reclassify', async (req, res, next) => {
+  try {
+    const { ticketId } = ticketIdSchema.parse(req.params);
+
+    const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!existing) {
+      throw AppError.notFound(`Ticket ${ticketId} does not exist`);
+    }
+
+    if (!hasBoss()) {
+      throw AppError.serviceUnavailable(
+        'The classification queue is not available, try again shortly',
+      );
+    }
+
+    const boss = getBoss();
+
+    await prisma.ticket.update({
+      where: { id: ticketId },
+      data: {
+        categoryStatus: AiStatus.pending,
+        summaryStatus: AiStatus.pending,
+      },
+    });
+
+    const jobId = await queueClassifyTicket(boss, ticketId);
+
+    await prisma.ticketEvent.create({
+      data: {
+        ticketId,
+        actorId: req.user?.id ?? null,
+        type: 'classification.requested',
+        metadata: { jobId: jobId ?? null },
+      },
+    });
+
+    res.status(202).json({ ticketId, status: 'queued' });
   } catch (error) {
     next(error);
   }

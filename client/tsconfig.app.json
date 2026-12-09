@@ -19,6 +19,8 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "noEmit": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
 
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true

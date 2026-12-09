@@ -117,8 +117,8 @@ The webhook is the trust boundary. Everything here is about proving a request is
 - [x] Define the override rule explicitly and write it down: an agent's manual choice is **sticky** and is never overwritten by a later classification run. A re-classification triggered by a new message updates the AI suggestion field but leaves the agent's choice alone. **[Risk]** Without this rule, an agent's manual correction is silently reverted the next time the student replies, and the AI accuracy measurement becomes meaningless because it is measuring how often agents disagreed.
 - [x] Record a classification event for every run, with the model used and the input and output token counts, so accuracy and cost can be reported separately
 - [x] Generate ticket summaries and refresh them when new messages arrive
-- [ ] Show category and summary in the UI, with **three** distinct states: pending (the job has not run yet), failed (the job ran and errored), and complete. **[Risk]** Classification can take several seconds. Showing an empty category with no explanation reads as a broken application rather than a job in progress.
-- [ ] Provide a manual "reclassify" action so an agent can retry a failed classification without waiting for a new message
+- [x] Show category and summary in the UI, with **three** distinct states: pending (the job has not run yet), failed (the job ran and errored), and complete. **[Risk]** Classification can take several seconds. Showing an empty category with no explanation reads as a broken application rather than a job in progress.
+- [x] Provide a manual "reclassify" action so an agent can retry a failed classification without waiting for a new message
 - [x] Mock Claude in automated tests
 - [ ] Write a script that measures classification accuracy on the labelled sample set from Phase 0, and report per-category accuracy as well as the overall figure
 
