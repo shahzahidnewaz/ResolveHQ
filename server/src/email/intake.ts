@@ -1,5 +1,7 @@
 import { prisma } from '../db/prisma.ts';
 import { logger } from '../config/logger.ts';
+import { getBoss, hasBoss } from '../jobs/boss.ts';
+import { queueClassifyTicket } from '../jobs/classify-ticket.ts';
 import { detectAutoReply } from './auto-reply.ts';
 import { headerValue, senderEmail, senderName, type EmailHeader, type InboundPayload } from './postmark.ts';
 import { normaliseLineEndings, sanitiseHtmlBody, stripHtml } from './sanitise.ts';
@@ -36,8 +38,25 @@ function buildHtmlBody(payload: InboundPayload): string | null {
   return sanitiseHtmlBody(payload.HtmlBody);
 }
 
-async function collectThreadCandidates(sender: string | null): Promise<ThreadReference[]> {
-  const tickets = await prisma.ticket.findMany({
+async function scheduleClassification(ticketId: string): Promise<void> {
+  if (!hasBoss()) {
+    logger.warn('the ticket was not queued for classification because the queue is down', {
+      ticketId,
+    });
+    return;
+  }
+
+  try {
+    await queueClassifyTicket(getBoss(), ticketId);
+  } catch (error) {
+    logger.error('the ticket could not be queued for classification', {
+      ticketId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function collectThreadCandidates(sender: string | null): Promise<ThreadReference[]> {  const tickets = await prisma.ticket.findMany({
     where: {
       studentEmail: sender ?? undefined,
     },
@@ -163,6 +182,8 @@ export async function ingestInboundEmail(
       ticketId: ticket.id,
     });
 
+    await scheduleClassification(ticket.id);
+
     return { status: 'threaded', ticketId: ticket.id, messageId };
   }
 
@@ -204,6 +225,8 @@ export async function ingestInboundEmail(
     ticketId: created.id,
     hasHtml: htmlBody !== null,
   });
+
+  await scheduleClassification(created.id);
 
   return { status: 'created', ticketId: created.id, messageId };
 }

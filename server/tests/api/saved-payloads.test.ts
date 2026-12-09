@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PgBoss } from 'pg-boss';
 import request from 'supertest';
 import { createApp } from '../../src/app.ts';
 import { prisma } from '../../src/db/prisma.ts';
+import { getBoss, JOB_QUEUES, startBoss, stopBoss } from '../../src/jobs/boss.ts';
 
 const app = createApp();
 
@@ -28,6 +30,36 @@ const postAuthenticated = (payload: unknown) => post(payload, { Authorization: a
 
 const createdTicketIds: string[] = [];
 
+const queuedClassifications: Array<{ ticketId: string }> = [];
+let originalSend: PgBoss['send'] | null = null;
+
+beforeEach(async () => {
+  await cleanUp();
+  createdTicketIds.length = 0;
+  queuedClassifications.length = 0;
+
+  await startBoss();
+
+  const boss = getBoss();
+  originalSend = boss.send.bind(boss);
+
+  boss.send = (async (name: string, data: unknown, options?: unknown) => {
+    if (name === JOB_QUEUES.classifyTicket) {
+      queuedClassifications.push(data as { ticketId: string });
+    }
+    return originalSend!(name as never, data as never, options as never);
+  }) as PgBoss['send'];
+});
+
+afterEach(async () => {
+  if (originalSend) {
+    getBoss().send = originalSend;
+    originalSend = null;
+  }
+
+  await stopBoss();
+});
+
 async function cleanUp() {
   await prisma.inboundEmail.deleteMany({
     where: { postmarkMessageId: { in: [String(newEmailSample.MessageID), String(replySample.MessageID), String(autoReplySample.MessageID)] } },
@@ -36,11 +68,6 @@ async function cleanUp() {
     where: { studentEmail: { in: ['priya.raman@example.edu', 'no-reply@support.example.edu'] } },
   });
 }
-
-beforeEach(async () => {
-  await cleanUp();
-  createdTicketIds.length = 0;
-});
 
 afterAll(async () => {
   await cleanUp();
@@ -69,6 +96,18 @@ describe('saved sample payloads', () => {
     expect(ticket.messages[0]!.direction).toBe('inbound');
     expect(ticket.messages[0]!.body).toContain('reset my password twice');
     expect(ticket.rfcMessageId).toBe('20261208120000.abc123@example.edu');
+  });
+
+  it('queues the new ticket for classification', async () => {
+    const response = await postAuthenticated(newEmailSample);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('created');
+
+    createdTicketIds.push(response.body.ticketId);
+
+    expect(queuedClassifications).toHaveLength(1);
+    expect(queuedClassifications[0]!.ticketId).toBe(response.body.ticketId);
   });
 
   it('threads the saved reply sample into the ticket from the new email sample', async () => {

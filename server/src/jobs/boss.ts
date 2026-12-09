@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { env } from '../config/env.ts';
 import { logger } from '../config/logger.ts';
 import { registerSendEmailWorker } from './send-email.ts';
+import { registerClassifyWorker } from './classify-ticket.ts';
 
 export const JOB_QUEUES = {
   classifyTicket: 'classify-ticket',
@@ -49,6 +50,7 @@ export async function startBoss(): Promise<PgBoss> {
   await ensureQueues(boss);
 
   registerSendEmailWorker(boss);
+  registerClassifyWorker(boss);
 
   logger.info('pg-boss started', { schema: PGBOSS_SCHEMA });
   return boss;
