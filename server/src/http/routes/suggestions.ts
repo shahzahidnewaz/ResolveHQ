@@ -42,7 +42,7 @@ const sendBodySchema = z.object({
   body: z.string().trim().min(1).max(20_000),
 });
 
-export type SuggestionResponse = {
+type SuggestionResponse = {
   id: string;
   ticketId: string;
   body: string;

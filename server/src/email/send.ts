@@ -1,7 +1,7 @@
 import { env } from '../config/env.ts';
 import { logger } from '../config/logger.ts';
 
-export type OutboundEmail = {
+type OutboundEmail = {
   to: string;
   subject: string;
   textBody: string;
@@ -10,7 +10,7 @@ export type OutboundEmail = {
   messageStream?: string;
 };
 
-export type SendResult = {
+type SendResult = {
   ok: boolean;
   messageId?: string;
   error?: string;

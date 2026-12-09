@@ -53,7 +53,7 @@ const ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
-export function decodeEntities(value: string): string {
+function decodeEntities(value: string): string {
   return value.replace(
     /&(?:amp|lt|gt|quot|#39|apos|nbsp);/g,
     (entity) => ENTITIES[entity] ?? entity,

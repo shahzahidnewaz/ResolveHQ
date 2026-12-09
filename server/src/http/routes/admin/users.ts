@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { fromNodeHeaders } from 'better-auth/node';
 import { auth } from '../../../auth/auth.ts';
 import { requireAuth, requireRole } from '../../../auth/middleware.ts';
-import { isRole, ROLES, type Role } from '../../../auth/roles.ts';
+import { ROLES } from '../../../auth/roles.ts';
 import { AppError } from '../../errors.ts';
 
 export const adminUsersRouter: Router = Router();
@@ -178,7 +178,3 @@ adminUsersRouter.post('/users/:userId/reactivate', async (req, res, next) => {
     next(error);
   }
 });
-
-export function isAdminRole(role: string | null | undefined): role is Role {
-  return isRole(role) && role === 'admin';
-}

@@ -1,7 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { TicketCategory } from '../../generated/prisma/enums.ts';
 
-export type TicketCategoryFields = {
+type TicketCategoryFields = {
   assignedCategory: TicketCategory | null;
   aiCategory: TicketCategory | null;
 };

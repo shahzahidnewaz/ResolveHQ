@@ -1,24 +1,22 @@
 import { z } from 'zod/v4';
-import { TicketCategory } from '../generated/prisma/enums.ts';
+import { CLASSIFICATION_CATEGORIES } from './classify-prompt.ts';
 
-export const SAMPLE_CATEGORIES = Object.values(TicketCategory) as [string, ...string[]];
-
-export const SampleEntrySchema = z.object({
+const SampleEntrySchema = z.object({
   subject: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(20_000),
-  expectedCategory: z.enum(SAMPLE_CATEGORIES),
+  expectedCategory: z.enum(CLASSIFICATION_CATEGORIES),
   expectedAnswerable: z.boolean(),
   referenceAnswer: z.string().trim().min(1).max(20_000).optional(),
 });
 
 export type SampleEntry = z.infer<typeof SampleEntrySchema>;
 
-export type SampleParseFailure = {
+type SampleParseFailure = {
   line: number;
   reason: string;
 };
 
-export type SampleParseResult =
+type SampleParseResult =
   | { ok: true; entries: SampleEntry[] }
   | { ok: false; failures: SampleParseFailure[] };
 

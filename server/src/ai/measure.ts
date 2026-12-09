@@ -1,5 +1,4 @@
-import { z } from 'zod/v4';
-import { completeWithClaude, type ClaudeResult } from './claude.ts';
+import { completeWithClaude, type ClaudeResult, type ClassificationRunner } from './claude.ts';
 import {
   buildClassificationPrompt,
   CLASSIFICATION_SYSTEM_PROMPT,
@@ -15,9 +14,7 @@ import { isAnswerable, resolveCitedArticles } from './suggest-reply.ts';
 import { isCosmeticEdit, tokenOverlap, type SampleEntry } from './sample-set.ts';
 import type { ClassificationOutcome } from './score.ts';
 
-export type ClassificationRunner = (prompt: string) => Promise<ClaudeResult<unknown>>;
-
-export type SuggestionRunner = (request: {
+export type MeasurementSuggestionRunner = (request: {
   subject: string;
   body: string;
   articles: SuggestionArticle[];
@@ -30,7 +27,11 @@ export const claudeClassificationRunner: ClassificationRunner = async (prompt) =
     schema: ClassificationSchema,
   });
 
-export const claudeSuggestionRunner: SuggestionRunner = async ({ subject, body, articles }) =>
+export const claudeSuggestionRunner: MeasurementSuggestionRunner = async ({
+  subject,
+  body,
+  articles,
+}) =>
   completeWithClaude({
     systemBlocks: [
       {
@@ -43,9 +44,9 @@ export const claudeSuggestionRunner: SuggestionRunner = async ({ subject, body, 
     schema: SuggestionSchema,
   });
 
-export type MeasureOptions = {
+type MeasureOptions = {
   classify: ClassificationRunner;
-  suggest: SuggestionRunner;
+  suggest: MeasurementSuggestionRunner;
   articles: SuggestionArticle[];
 };
 
@@ -142,7 +143,3 @@ export async function measureAll(
 
   return outcomes;
 }
-
-export const MeasurementSchema = ClassificationSchema.extend({
-  body: z.string().optional(),
-});

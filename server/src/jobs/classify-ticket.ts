@@ -9,9 +9,9 @@ import {
   CLASSIFICATION_SYSTEM_PROMPT,
   ClassificationSchema,
 } from '../ai/classify-prompt.ts';
-import { completeWithClaude, type ClaudeResult } from '../ai/claude.ts';
+import { completeWithClaude, type ClassificationRunner } from '../ai/claude.ts';
 
-export type ClassifyTicketJob = {
+type ClassifyTicketJob = {
   ticketId: string;
 };
 
@@ -27,8 +27,6 @@ export async function queueClassifyTicket(
     expireInSeconds: 60 * 60,
   });
 }
-
-export type ClassificationRunner = (prompt: string) => Promise<ClaudeResult<unknown>>;
 
 const MAX_BODY_LENGTH = 8_000;
 

@@ -15,14 +15,14 @@ export type ClaudeFailureKind =
   | 'network'
   | 'unknown';
 
-export type ClaudeUsage = {
+type ClaudeUsage = {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
   cacheCreationTokens: number;
 };
 
-export type ClaudeSuccess<T> = {
+type ClaudeSuccess<T> = {
   ok: true;
   data: T;
   usage: ClaudeUsage;
@@ -30,7 +30,7 @@ export type ClaudeSuccess<T> = {
   stopReason: string | null;
 };
 
-export type ClaudeFailure = {
+type ClaudeFailure = {
   ok: false;
   kind: ClaudeFailureKind;
   message: string;
@@ -41,7 +41,9 @@ export type ClaudeFailure = {
 
 export type ClaudeResult<T> = ClaudeSuccess<T> | ClaudeFailure;
 
-export type ClaudeRequest<T> = {
+export type ClassificationRunner = (prompt: string) => Promise<ClaudeResult<unknown>>;
+
+type ClaudeRequest<T> = {
   system?: string;
   systemBlocks?: SystemBlock[];
   prompt: string;
@@ -52,17 +54,13 @@ export type ClaudeRequest<T> = {
   cacheControl?: { type: 'ephemeral' };
 };
 
-export type SystemBlock = {
+type SystemBlock = {
   type: 'text';
   text: string;
   cache_control?: { type: 'ephemeral' };
 };
 
-export type ClaudeTransport = {
-  complete<T>(request: ClaudeRequest<T>): Promise<ClaudeResult<T>>;
-};
-
-export const DEFAULT_MAX_TOKENS = 2_000;
+const DEFAULT_MAX_TOKENS = 2_000;
 
 let cachedClient: Anthropic | null = null;
 
@@ -78,10 +76,6 @@ function getClient(): Anthropic {
   });
 
   return cachedClient;
-}
-
-export function resetClaudeClient(): void {
-  cachedClient = null;
 }
 
 function classify(error: unknown): ClaudeFailure {
@@ -273,7 +267,3 @@ export async function completeWithClaude<T>(
     return failure;
   }
 }
-
-export const claudeTransport: ClaudeTransport = {
-  complete: (request) => completeWithClaude(request),
-};

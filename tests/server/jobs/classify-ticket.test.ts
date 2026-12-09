@@ -6,9 +6,12 @@ import {
   classifyTicket,
   queueClassifyTicket,
   registerClassifyWorker,
-  type ClassificationRunner,
 } from '../../../server/src/jobs/classify-ticket.ts';
-import type { ClaudeFailureKind, ClaudeResult } from '../../../server/src/ai/claude.ts';
+import type {
+  ClaudeFailureKind,
+  ClaudeResult,
+  ClassificationRunner,
+} from '../../../server/src/ai/claude.ts';
 
 const run = Date.now();
 const ticketIds: string[] = [];

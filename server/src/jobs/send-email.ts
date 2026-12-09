@@ -4,7 +4,7 @@ import { logger } from '../config/logger.ts';
 import { JOB_QUEUES } from './boss.ts';
 import { sendViaPostmark } from '../email/send.ts';
 
-export type SendEmailJob = {
+type SendEmailJob = {
   ticketId: string;
   messageId: string;
   to: string;

@@ -120,8 +120,6 @@ function toTicketSummary(ticket: TicketWithAssignee): TicketSummary {
   };
 }
 
-export { categoryFilter } from './category-rule.ts';
-
 function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereInput {
   const where: Prisma.TicketWhereInput = {};
 

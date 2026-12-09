@@ -8,11 +8,6 @@ export type ThreadReference = {
   senderEmail: string | null;
 };
 
-export type ThreadKeyInput = {
-  subject: string | null;
-  senderEmail: string | null;
-};
-
 export function normaliseMessageId(value: string): string {
   return value.trim().replace(/^<+/, '').replace(/>+$/, '').trim().toLowerCase();
 }

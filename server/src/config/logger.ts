@@ -46,11 +46,11 @@ const FORBIDDEN_KEYS = new Set(
   ].map((key) => key.toLowerCase()),
 );
 
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const LEVEL_ORDER: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 
-export function redactText(value: string): string {
+function redactText(value: string): string {
   return value.replace(EMAIL_PATTERN, REDACTED);
 }
 

@@ -1,13 +1,13 @@
 import { headerValue, type EmailHeader, type InboundPayload } from './postmark.ts';
 
-export type AutoReplyReason =
+type AutoReplyReason =
   | 'auto_submitted_header'
   | 'precedence_bulk'
   | 'x_autoreply_header'
   | 'list_unsubscribe'
   | 'empty_stripped_reply';
 
-export type AutoReplyDetection = {
+type AutoReplyDetection = {
   isAutoReply: boolean;
   reasons: AutoReplyReason[];
 };

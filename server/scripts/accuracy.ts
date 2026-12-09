@@ -11,11 +11,9 @@ import {
 } from '../src/ai/measure.ts';
 import { parseSampleSet } from '../src/ai/sample-set.ts';
 import { formatPercentage, scoreOutcomes } from '../src/ai/score.ts';
-import type { SuggestionArticle } from '../src/ai/suggest-reply-prompt.ts';
+import { loadKnowledgeArticles } from '../src/ai/suggest-reply.ts';
 
 const DEFAULT_SAMPLE_PATH = path.join(REPO_ROOT, 'fixtures', 'classification-set.jsonl');
-
-const MAX_ARTICLE_CONTENT_LENGTH = 8_000;
 
 function readSamplePath(): string {
   const fromArgs = process.argv.find((arg) => arg.startsWith('--samples='));
@@ -25,19 +23,6 @@ function readSamplePath(): string {
   }
 
   return DEFAULT_SAMPLE_PATH;
-}
-
-async function loadArticles(): Promise<SuggestionArticle[]> {
-  const articles = await prisma.knowledgeArticle.findMany({
-    orderBy: { title: 'asc' },
-    select: { id: true, title: true, content: true },
-  });
-
-  return articles.map((article) => ({
-    id: article.id,
-    title: article.title,
-    content: article.content.slice(0, MAX_ARTICLE_CONTENT_LENGTH),
-  }));
 }
 
 function printExample(): void {
@@ -103,7 +88,7 @@ async function main() {
     return;
   }
 
-  const articles = await loadArticles();
+  const articles = await loadKnowledgeArticles();
 
   if (articles.length === 0) {
     console.error('The knowledge base is empty, so no reply can be suggested.');

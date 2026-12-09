@@ -13,7 +13,7 @@ import {
 import { normaliseLineEndings, sanitiseHtmlBody, stripHtml } from './sanitise.ts';
 import { findThreadReference, ownMessageId, threadKey, type ThreadReference } from './threading.ts';
 
-export type IntakeOutcome =
+type IntakeOutcome =
   | { status: 'created'; ticketId: string; messageId: string }
   | { status: 'threaded'; ticketId: string; messageId: string }
   | { status: 'duplicate'; ticketId: string | null; messageId: string }

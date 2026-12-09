@@ -1,6 +1,6 @@
 import { env } from './env.ts';
 
-export function parseOrigins(value: string): string[] {
+function parseOrigins(value: string): string[] {
   return value
     .split(',')
     .map((origin) => origin.trim())

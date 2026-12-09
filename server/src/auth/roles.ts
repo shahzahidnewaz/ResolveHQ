@@ -8,7 +8,7 @@ export function isRole(value: string | null | undefined): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 }
 
-export const adminRole = defaultAc.newRole({
+const adminRole = defaultAc.newRole({
   user: [
     'create',
     'list',
@@ -25,7 +25,7 @@ export const adminRole = defaultAc.newRole({
   session: ['list', 'revoke', 'delete'],
 });
 
-export const agentRole = defaultAc.newRole({
+const agentRole = defaultAc.newRole({
   user: ['list', 'get', 'update'],
   session: ['list'],
 });

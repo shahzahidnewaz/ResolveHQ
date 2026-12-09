@@ -11,7 +11,7 @@ export const JOB_QUEUES = {
 
 export const PGBOSS_SCHEMA = 'pgboss';
 
-export interface BossOptions {
+interface BossOptions {
   migrate?: boolean;
 
   createSchema?: boolean;

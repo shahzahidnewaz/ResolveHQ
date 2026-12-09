@@ -13,7 +13,7 @@ export type ClassificationOutcome = {
   failure: string | null;
 };
 
-export type CategoryScore = {
+type CategoryScore = {
   category: string;
   total: number;
   correct: number;
@@ -21,7 +21,7 @@ export type CategoryScore = {
   meetsTarget: boolean;
 };
 
-export type ScoreReport = {
+type ScoreReport = {
   total: number;
   failed: number;
   classification: {

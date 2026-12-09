@@ -45,7 +45,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
-export type Env = z.infer<typeof envSchema>;
+type Env = z.infer<typeof envSchema>;
 
 const TEST_DEFAULTS = {
   DATABASE_URL: 'postgres://resolvehq:resolvehq@localhost:5432/resolvehq',

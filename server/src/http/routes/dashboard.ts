@@ -15,18 +15,18 @@ const rangeQuerySchema = z.object({
   until: z.coerce.date().optional(),
 });
 
-export type StatusCount = {
+type StatusCount = {
   status: TicketStatus;
   count: number;
 };
 
-export type CategoryCount = {
+type CategoryCount = {
   category: TicketCategory;
   count: number;
   unclassified: number;
 };
 
-export type SuggestionUsage = {
+type SuggestionUsage = {
   total: number;
   sent: number;
   discarded: number;
@@ -38,7 +38,7 @@ export type SuggestionUsage = {
   unanswered: number;
 };
 
-export type ResponseTime = {
+type ResponseTime = {
   averageHours: number | null;
   medianHours: number | null;
   resolvedCount: number;

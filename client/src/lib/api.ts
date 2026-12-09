@@ -68,7 +68,7 @@ export const TICKET_CATEGORIES = ['GeneralQuestion', 'TechnicalQuestion', 'Refun
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
-export const AI_STATUSES = ['pending', 'failed', 'complete'] as const;
+const AI_STATUSES = ['pending', 'failed', 'complete'] as const;
 export type AiStatus = (typeof AI_STATUSES)[number];
 
 export type TicketSummary = {

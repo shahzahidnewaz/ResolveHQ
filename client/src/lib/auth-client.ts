@@ -2,10 +2,10 @@ import { createAuthClient } from 'better-auth/react';
 
 export const authClient = createAuthClient();
 
-export const ROLES = ['admin', 'agent'] as const;
-export type Role = (typeof ROLES)[number];
+const ROLES = ['admin', 'agent'] as const;
+type Role = (typeof ROLES)[number];
 
-export function isRole(value: unknown): value is Role {
+function isRole(value: unknown): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 }
 

@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { logger } from '../../config/logger.ts';
 
-export type RateLimitOptions = {
+type RateLimitOptions = {
   windowMs: number;
   limit: number;
   keyGenerator?: (req: Parameters<RequestHandler>[0]) => string;
@@ -13,7 +13,7 @@ type Bucket = {
   resetAt: number;
 };
 
-export function clientKey(req: Parameters<RequestHandler>[0]): string {
+function clientKey(req: Parameters<RequestHandler>[0]): string {
   return req.ip ?? 'unknown';
 }
 

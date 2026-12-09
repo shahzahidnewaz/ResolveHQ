@@ -13,7 +13,7 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(left, right);
 }
 
-export function parseBasicAuth(header: string | undefined): {
+function parseBasicAuth(header: string | undefined): {
   username: string;
   password: string;
 } | null {
