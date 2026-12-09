@@ -183,6 +183,48 @@ describe('ticket list API', () => {
     ).toBe(true);
   });
 
+  it('falls back to the AI category only while the agent has not chosen one', async () => {
+    const subject = `Fallback${run}`;
+
+    const aiOnly = await prisma.ticket.create({
+      data: {
+        subject,
+        studentEmail: `ai-only-${run}@example.com`,
+        status: TicketStatus.Open,
+        assignedCategory: null,
+        aiCategory: TicketCategory.TechnicalQuestion,
+        assignedToId: null,
+      },
+    });
+    ticketIds.push(aiOnly.id);
+
+    const corrected = await prisma.ticket.create({
+      data: {
+        subject,
+        studentEmail: `corrected-${run}@example.com`,
+        status: TicketStatus.Open,
+        assignedCategory: TicketCategory.GeneralQuestion,
+        aiCategory: TicketCategory.TechnicalQuestion,
+        assignedToId: null,
+      },
+    });
+    ticketIds.push(corrected.id);
+
+    const technical = await listTickets({ category: 'TechnicalQuestion', search: subject });
+    const general = await listTickets({ category: 'GeneralQuestion', search: subject });
+
+    const technicalEmails = (technical.body.tickets as Array<{ studentEmail: string }>).map(
+      (ticket) => ticket.studentEmail,
+    );
+    const generalEmails = (general.body.tickets as Array<{ studentEmail: string }>).map(
+      (ticket) => ticket.studentEmail,
+    );
+
+    expect(technicalEmails).toContain(`ai-only-${run}@example.com`);
+    expect(technicalEmails).not.toContain(`corrected-${run}@example.com`);
+    expect(generalEmails).toContain(`corrected-${run}@example.com`);
+  });
+
   it('searches across subject, student email and student name', async () => {
     const bySubject = await listTickets({ search: 'Alpha password' });
     expect(bySubject.body.tickets.length).toBe(1);

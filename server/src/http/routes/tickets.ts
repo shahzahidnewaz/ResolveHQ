@@ -125,7 +125,10 @@ function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereI
   if (query.category) {
     where.OR = [
       { assignedCategory: query.category as Ticket['assignedCategory'] },
-      { aiCategory: query.category as Ticket['aiCategory'] },
+      {
+        assignedCategory: null,
+        aiCategory: query.category as Ticket['aiCategory'],
+      },
     ];
   }
 
