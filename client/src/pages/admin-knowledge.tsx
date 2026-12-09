@@ -169,9 +169,9 @@ export function AdminKnowledgePage() {
                   key={article.id}
                   className="flex flex-wrap items-start justify-between gap-3 py-4"
                 >
-                  <div className="flex flex-col gap-1">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <p className="font-medium">{article.title}</p>
-                    <p className="text-xs text-muted-foreground">{article.slug}</p>
+                    <p className="truncate text-xs text-muted-foreground">{article.slug}</p>
                     <p className="max-w-2xl truncate text-sm text-muted-foreground">
                       {article.content}
                     </p>

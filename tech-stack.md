@@ -20,7 +20,7 @@ Proposed stack for the AI-Powered Ticket Management System described in [project
 
 ### Models
 
-Model IDs and prices below were verified against the Anthropic model documentation on **2026-12-08**. Re-verify before starting work on the AI phases — model IDs and prices change, and a stale ID in code is a runtime error rather than a typo.
+Model IDs and prices below were verified against the Anthropic model documentation on **2026-12-09**. Re-verify before starting work on the AI phases — model IDs and prices change, and a stale ID in code is a runtime error rather than a typo.
 
 Start with `claude-opus-5-5` for all AI tasks. Once there are real sample tickets, test cheaper models and switch if quality holds.
 
@@ -30,12 +30,17 @@ Start with `claude-opus-5-5` for all AI tasks. Once there are real sample ticket
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | $2 / $10 | Candidate for suggested replies |
 | Claude Haiku 5.5 | `claude-haiku-5-5` | $0.10 / $0.50 up to 100K-token prompts; $0.50 / $2.50 above | Candidate for classification and summaries |
 
+`claude-opus-5-5` is the model the application uses by default, in `env.ANTHROPIC_MODEL` and in
+`server/.env.example`. The verification on 2026-12-09 confirmed it is still a current model with
+a 1M-token context window and a 128K maximum synchronous output.
+
 Notes on the current generation:
 
 - All three have a **1M token context window**, so the earlier 200K limit on older Haiku and Opus tiers no longer applies here. The older `claude-haiku-4-5` is the one with a 200K window.
 - Prompt-cache reads are discounted: **5% of base input rate for Opus 5.5 and Sonnet 5.5**, 2.5% for Fable tiers. This is what makes the knowledge base in the prompt cheap.
 - Batch API requests receive a 50% discount, which suits the offline accuracy-measurement script in Phase 5.
 - `claude-haiku-5-5` is priced by prompt length. A request over 100K input tokens, counting cache reads and writes, pays the higher rate.
+- The current lineup also includes `claude-fable-5-2` at $8 / $40, and the Fable and Mythos tiers are on limited access, so they are not practical defaults here.
 
 ### Knowledge base
 
@@ -49,19 +54,20 @@ Ticket statuses (Open, Resolved, Closed) and categories (General Question, Techn
 
 ## Data handling and PII
 
-Support emails contain student names, email addresses, and sometimes order or payment details. The policy below is a starting point and should be confirmed before the AI phases begin.
+Support emails contain student names, email addresses, and sometimes order or payment details. The full policy is in [docs/data-handling-policy.md](docs/data-handling-policy.md), which is the Phase 0 decision. The summary:
 
 | Data | Stored | Sent to Claude API | Written to logs |
 |---|---|---|---|
 | Message body | Yes, in Postgres | Redacted | No |
 | Student name | Yes | Redacted | No |
-| Student email address | Yes | Redacted | Partially — masked |
+| Student email address | Yes | Masked | Masked |
 | Order / payment identifiers | Yes | Redacted | No |
 | Ticket metadata (status, category, timestamps) | Yes | Yes | Yes |
+| Raw webhook payload | No | No | No |
 
 - Redaction happens in one function with tests, so it can be changed in a single place.
-- The application log and error monitor both exclude message bodies. This is enforced by the logger, not by convention.
-- Retention and deletion policy to be decided in Phase 0 of the [implementation plan](implementation-plan.md).
+- The application log excludes message bodies, names and email addresses. This is enforced by the logger, not by convention.
+- Retention: a ticket and its messages are kept for 24 months from the date it is closed. Logs are kept for 30 days. The retention clock starts when the ticket is closed, not when it is created.
 
 ## Known implementation details worth knowing
 
@@ -95,7 +101,17 @@ Treat an unauthenticated inbound endpoint as world-writable.
 
 **Auto-send or agent review:** the scope asks for both auto-generated responses and AI-suggested replies. The recommendation is that agents approve every reply at first, especially for refund requests. Auto-send is Phase 9 and is gated on the reply-quality threshold set in Phase 6.
 
-**Deployment host and managed Postgres:** to be chosen in Phase 0 of the [implementation plan](implementation-plan.md). It affects the database URL format, migration ordering and how the inbound webhook gets a public URL.
+**Deployment host and managed Postgres (decided in Phase 0):** the recommendation is **Railway or Render for the app, with Neon or Supabase Postgres**. Railway and Render both build a Dockerfile and give the app a public HTTPS URL, which is what the Postmark inbound webhook needs, and both can run the `migrate` service as a separate release step so the application process never needs schema-mutation privileges. Neon and Supabase supply a managed Postgres with backups and a connection string in the standard `postgres://` format, so the Prisma datasource URL does not change shape.
+
+This choice affects three things, and the code is already shaped for it:
+
+- The `DATABASE_URL` keeps the standard `postgres://` form. `docker-compose.prod.yml` reads it from the environment, so pointing at a managed database is a configuration change rather than a code change.
+- Migrations run as a deploy step, in the order Prisma migrations, then the pg-boss schema, then the seed. The `migrate` service already does this.
+- The inbound webhook needs a public HTTPS URL. The Basic Auth credentials go in the URL, and `TRUST_PROXY=true` is set so the rate limiter keys on the real client address behind the platform's proxy.
+
+A host that cannot run a separate migrate step is workable but weaker: pg-boss throws on startup if it finds unapplied schema migrations and the database user lacks schema-mutation privileges, so the schema would have to be applied by hand before each release.
+
+Any of the four combinations works. The requirement is a public HTTPS URL, a separate migrate step, and a managed Postgres with backups.
 
 ## Alternative
 

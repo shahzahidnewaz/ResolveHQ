@@ -12,20 +12,29 @@ Phases 1 to 4 are done: setup, auth and user management, tickets, and email inta
 Postmark webhook. Phase 5 (AI classification and summaries) is nearly done — the Claude client,
 PII redaction, the background classification job, the two-field category rule and the summary
 generation are in place, and the UI shows the pending, failed and complete states with a manual
-reclassify action. Still to come in Phase 5: the accuracy script over the labelled sample set.
+reclassify action. Still to come in Phase 5: running the accuracy script against the live API.
 
 Phase 6 (knowledge base and suggested replies) is built: the knowledge article model with an
 admin-only CRUD API and an admin page, the Claude-backed reply suggestion with structured
 output, an `answerable` flag and cited article IDs, the prompt-injection guardrails, and the
 suggestion lifecycle (generate, save an edit, discard, send). The reply drafts are sent
 through the pg-boss mail queue and recorded on the ticket as an outbound message. Measuring
-reply quality and the answerable flag against a labelled sample set is blocked on that set.
+reply quality and the answerable flag needs a real `ANTHROPIC_API_KEY`; the labelled sample
+set itself is done.
 
 Phase 7 (the dashboard) is built: `/api/dashboard/stats` returns ticket counts by status and
 category, response time and suggestion usage over a chosen number of days, and the dashboard
 page links each figure to the ticket list filtered the same way.
 
-Phase 8 (deployment) has not been started. Check the code before assuming a feature exists.
+Phase 8 (deployment) has the buildable parts done: production Docker images, rate limiting,
+security headers, structured logging with PII redaction, the containerised migrate step and a
+CI job that smoke-tests the built image. What remains needs the deployment host and the
+managed database, which are the Phase 0 decisions recorded in [tech-stack.md](tech-stack.md).
+
+Phase 0 is now fully decided. The PII and data-handling policy is in
+[docs/data-handling-policy.md](docs/data-handling-policy.md), the model IDs were re-verified on
+2026-12-09, and the labelled sample set is in
+[fixtures/classification-set.jsonl](fixtures/classification-set.jsonl).
 
 ## Layout
 
@@ -90,5 +99,11 @@ Postgres: `bun run db:up` (Docker), or `bun run postgres:start` inside `server/`
 - The inbound Postmark webhook uses HTTP Basic Auth and deduplicates on `MessageID`.
 - The quality target is measured by `bun run accuracy` against `fixtures/classification-set.jsonl`. At least 85% overall, and no category below 75%. Phase 9 auto-send may only be enabled for a category that meets its own figure.
 - The accuracy script refuses to run while `ANTHROPIC_STUB=true`. Measuring the stub produces a figure that says nothing about Claude, which is worse than no figure.
+- The labelled sample set lives in the repository, not the database, so accuracy measurement is reproducible. Adding a ticket means adding a line to `fixtures/classification-set.jsonl` and updating the counts in `fixtures/README.md`.
+- Label a category by what the student wants, not by the tone. When an email carries more than one request, label the one that needs the most work.
+- The PII policy is in `docs/data-handling-policy.md`. The raw webhook payload is not stored; only the fields a ticket needs.
 - The accuracy script resolves paths from its own location, not the working directory: `server/scripts/load-env.ts` holds `SERVER_ROOT` and `REPO_ROOT`, and a relative `--samples=` path is resolved from the repository root.
 - `server/scripts/**/*.ts` is type-checked. Keep it in `server/tsconfig.json`'s `include` list.
+- A test that needs an empty table must delete and restore rows **with their original ids and slugs**. Deleting without restoring the ids leaves the rows recreated under new ids, and the next run of the suite finds more rows than the last. `tests/server/ai/suggest-reply.test.ts` deletes the whole knowledge base to test the empty case and restores each row with its id.
+- The seeded knowledge base must survive a test run. `tests/server/api/seed.test.ts` asserts the five seeded slugs are all present, so a test that wipes the table fails loudly instead of leaving the database full of test articles.
+- The accuracy script and the knowledge base share a database. `bun run db:seed` must be run before `bun run accuracy`, and the seeded articles must be the real ones — a table full of test articles would make every reply look unanswered.

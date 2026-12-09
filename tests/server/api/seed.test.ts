@@ -13,6 +13,14 @@ const windowStart = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
 const windowEnd = new Date(windowStart.getTime() + 60 * 60 * 1000);
 const windowQuery = `?since=${windowStart.toISOString()}&until=${windowEnd.toISOString()}`;
 
+const SEEDED_ARTICLE_SLUGS = [
+  'resetting-your-course-password',
+  'lecture-videos-will-not-load',
+  'how-refunds-work',
+  'course-deadlines-and-extensions',
+  'finding-and-downloading-course-materials',
+];
+
 let adminCookie: string[] = [];
 
 async function signIn(email: string) {
@@ -113,6 +121,17 @@ describe('the seeded data', () => {
     const count = await prisma.knowledgeArticle.count();
 
     expect(count).toBeGreaterThan(0);
+  });
+
+  it('seeds every knowledge article under its own slug', async () => {
+    const seeded = await prisma.knowledgeArticle.findMany({
+      where: { slug: { in: SEEDED_ARTICLE_SLUGS } },
+      select: { slug: true },
+    });
+
+    expect(seeded.map((article) => article.slug).toSorted()).toEqual(
+      SEEDED_ARTICLE_SLUGS.toSorted(),
+    );
   });
 
   it('reports the seeded tickets on the dashboard', async () => {

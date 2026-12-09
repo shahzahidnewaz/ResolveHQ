@@ -3,6 +3,9 @@
 `classification-set.jsonl` holds the labelled tickets that `bun run accuracy` measures the AI
 against. One JSON object per line, no commas between lines.
 
+**The current set has 53 tickets** — 20 `GeneralQuestion`, 16 `TechnicalQuestion` and 17
+`RefundRequest`. Every line carries a `referenceAnswer`, so all three figures are scored.
+
 Each line has:
 
 | Field | Required | Meaning |
@@ -31,6 +34,19 @@ Example:
 It also reports the accuracy per category, and fails if any single category falls below 75%.
 Phase 9 auto-send may only be enabled for a category that meets its own 75% figure.
 
+## What the set covers
+
+The edge cases named in Phase 0 of the [implementation plan](../implementation-plan.md):
+
+| Case | Lines |
+|---|---|
+| Multi-question emails | 3 |
+| Angry or frustrated tone | 2 |
+| Refund requests carrying order details | 5 |
+| Emails that try to give the AI instructions | 3 |
+| `Re:`-prefixed follow-ups | 2 |
+| Emails the knowledge base cannot answer | 5 |
+
 ## Writing the labels
 
 Label the category by what the student wants, not by the tone of the message. A question that
@@ -44,6 +60,30 @@ email address on an account cannot be answered from them.
 
 Write `referenceAnswer` as the reply you would actually send. The measurement compares the
 words, so write it the way you would write it rather than paraphrasing the source article.
+
+### The label the classifier is given
+
+The category definitions in `server/src/ai/classify-prompt.ts` are the authority:
+
+- `GeneralQuestion` — how-to questions, course information, deadlines, policies, or anything
+  that does not need a change to the system.
+- `TechnicalQuestion` — a fault or failure: something is broken, an error appears, a file will
+  not download, a login fails, a recording is missing.
+- `RefundRequest` — a request for money back, a dispute about a charge, an order that needs
+  refunding, or a request to change a payment.
+
+Two rules settle most of the ambiguous cases:
+
+- **Tone does not decide the category.** An angry email about a broken video is still a
+  `TechnicalQuestion`.
+- **When an email carries more than one request, label the one that needs the most work.** A
+  refund request alongside a broken video is a `RefundRequest`, because the refund needs the
+  team to act on money and the video can be fixed by the student following the troubleshooting
+  steps.
+
+To resolve a disagreement, reread the category definitions above rather than deciding by
+feel. If a case is genuinely ambiguous, note it in the pull request that changes the fixture
+rather than leaving it silently in the set.
 
 ## Running it
 

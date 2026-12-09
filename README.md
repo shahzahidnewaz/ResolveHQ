@@ -8,8 +8,8 @@ and summarised by Claude, and agents reply from a knowledge base.
 email intake via Postmark, AI classification and summaries, the knowledge base with suggested
 replies, and the dashboard — plus the buildable parts of Phase 8: production Docker images, rate
 limiting, security headers and the deployment steps. CI runs on every push and pull request to
-`main`. The remaining Phase 8 work needs a deployment host, and Phase 9 (auto-send) is gated on a
-measured reply-quality figure.
+`main`. The remaining Phase 8 work needs a deployment host and a managed database, and Phase 9
+(auto-send) is gated on a measured reply-quality figure.
 
 ## Stack
 
@@ -85,11 +85,33 @@ DATABASE_URL=postgres://resolvehq:resolvehq@localhost:5432/resolvehq
 | `BETTER_AUTH_URL` | Public URL of the API |
 | `CORS_ORIGIN` | Comma-separated list of allowed browser origins |
 
-`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` seed the initial admin account.
+`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` seed the initial admin account. The seed only
+creates the account when it does not already exist, so changing the password in `.env` after the
+first run does not change the password in the database.
 
-`POSTMARK_SERVER_TOKEN` is required for outbound replies. `ANTHROPIC_API_KEY` is required for AI
-classification, summaries and suggested replies; without it, set `ANTHROPIC_STUB=true` to answer
-with a deterministic stub so the rest of the app stays usable. Never enable the stub in production.
+`POSTMARK_SERVER_TOKEN` is required for outbound replies. `POSTMARK_INBOUND_USERNAME` and
+`POSTMARK_INBOUND_PASSWORD` are the HTTP Basic Auth credentials for the inbound webhook — the
+same values go in the Postmark inbound hook URL.
+
+`ANTHROPIC_API_KEY` is required for AI classification, summaries and suggested replies; without
+it, set `ANTHROPIC_STUB=true` to answer with a deterministic stub so the rest of the app stays
+usable. Never enable the stub in production.
+
+`ANTHROPIC_MODEL` selects the Claude model, and defaults to `claude-opus-5-5`.
+
+### Local credentials
+
+The `server/.env` in this repository is a working local setup with a generated
+`BETTER_AUTH_SECRET` and a seeded admin password of `ResolveHq!Admin2026`. Both are ignored by
+git, so they are not committed. Change them before using this setup anywhere else.
+
+`server/.env` still needs three values that can only come from a real account:
+
+| Variable | Where it comes from |
+|---|---|
+| `ANTHROPIC_API_KEY` | The Anthropic console. Required to measure accuracy or reply quality. |
+| `POSTMARK_SERVER_TOKEN` | The Postmark server's API token |
+| `POSTMARK_INBOUND_PASSWORD` | Any random string. It goes in the inbound hook URL. |
 
 ## Project layout
 
@@ -114,6 +136,7 @@ tests/           All tests live here
   client/        Vitest component and unit tests
   e2e/           Playwright end-to-end tests
 fixtures/        The labelled sample set the accuracy script measures against
+docs/            The PII and data-handling policy
 ```
 
 ## Architecture
@@ -295,6 +318,12 @@ Support emails contain student names, email addresses and order details. The log
 forbidden key is replaced with `[redacted]`, and anything that looks like an email address is
 masked in string values. `tests/server/unit/logger.test.ts` covers this behaviour.
 
+The full policy — what is stored, what is sent to the Claude API, what is never logged, and how
+long the data is kept — is in [docs/data-handling-policy.md](docs/data-handling-policy.md). The
+short version: the raw webhook payload is not stored, only the fields a ticket needs; personal
+data is redacted before it reaches the Claude API; a ticket and its messages are kept for 24
+months from the date it is closed, and logs for 30 days.
+
 ## Rate limiting and security headers
 
 The expensive routes are rate limited: reply suggestions, replies sent and the inbound webhook.
@@ -325,8 +354,11 @@ they are not met. Auto-send (Phase 9) may only be enabled for a category that me
 The script needs a real `ANTHROPIC_API_KEY` and refuses to run while `ANTHROPIC_STUB=true`, since
 measuring the stub would report a figure that says nothing about Claude.
 
-The sample set is `fixtures/classification-set.jsonl`, one JSON object per line. The format, how
-to label, and how to run the script are in [fixtures/README.md](fixtures/README.md).
+The sample set is `fixtures/classification-set.jsonl`, one JSON object per line. It holds 53
+labelled tickets — 20 general questions, 16 technical questions and 17 refund requests — and
+includes the edge cases the plan calls for: multi-question emails, angry tone, refund requests
+carrying order numbers, prompt-injection attempts and `Re:`-prefixed follow-ups. The format,
+how to label, and how to run the script are in [fixtures/README.md](fixtures/README.md).
 
 ## Roadmap
 

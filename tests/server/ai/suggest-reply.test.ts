@@ -305,8 +305,11 @@ describe('suggestReply', () => {
   });
 
   it('refuses to suggest a reply when the knowledge base is empty', async () => {
-    const saved = await prisma.knowledgeArticle.findMany();
     const ticket = await createTicket('A question');
+
+    const saved = await prisma.knowledgeArticle.findMany({
+      select: { id: true, title: true, slug: true, content: true },
+    });
 
     await prisma.knowledgeArticle.deleteMany({});
 
@@ -320,6 +323,7 @@ describe('suggestReply', () => {
       for (const article of saved) {
         await prisma.knowledgeArticle.create({
           data: {
+            id: article.id,
             title: article.title,
             slug: article.slug,
             content: article.content,

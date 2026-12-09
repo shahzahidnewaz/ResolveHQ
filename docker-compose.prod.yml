@@ -24,7 +24,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://resolvehq:resolvehq@postgres:5432/resolvehq
+      DATABASE_URL: ${DATABASE_URL:-postgres://resolvehq:resolvehq@postgres:5432/resolvehq}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
       CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
@@ -50,11 +50,12 @@ services:
       NODE_ENV: production
       PORT: '3000'
       HOST: 0.0.0.0
-      DATABASE_URL: postgres://resolvehq:resolvehq@postgres:5432/resolvehq
+      DATABASE_URL: ${DATABASE_URL:-postgres://resolvehq:resolvehq@postgres:5432/resolvehq}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
       CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       ANTHROPIC_STUB: 'false'
       POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
       POSTMARK_INBOUND_USERNAME: ${POSTMARK_INBOUND_USERNAME:-}
