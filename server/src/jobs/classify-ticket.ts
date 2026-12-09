@@ -79,6 +79,15 @@ export async function classifyTicket(
   const result = await runner(prompt);
 
   if (!result.ok) {
+    if (result.retryable) {
+      logger.warn('the classification will be retried', {
+        ticketId,
+        kind: result.kind,
+      });
+
+      throw new Error(result.message);
+    }
+
     await prisma.ticket.update({
       where: { id: ticketId },
       data: { categoryStatus: AiStatus.failed },
@@ -101,10 +110,6 @@ export async function classifyTicket(
       kind: result.kind,
     });
 
-    if (result.retryable) {
-      throw new Error(result.message);
-    }
-
     return;
   }
 
@@ -114,11 +119,16 @@ export async function classifyTicket(
     summary: string;
   };
 
+  const summary = redactPii(classification.summary, {
+    studentName: ticket.studentName,
+    studentEmail: ticket.studentEmail,
+  });
+
   await prisma.ticket.update({
     where: { id: ticketId },
     data: {
       aiCategory: classification.category as never,
-      aiSummary: classification.summary,
+      aiSummary: summary,
       categoryStatus: AiStatus.complete,
       summaryStatus: AiStatus.complete,
     },

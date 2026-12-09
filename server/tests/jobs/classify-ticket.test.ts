@@ -164,6 +164,25 @@ describe('classifyTicket', () => {
     expect(stored.aiCategory).toBe('TechnicalQuestion');
   });
 
+  it('redacts the identifiers the model put in the summary', async () => {
+    const ticket = await createTicket({
+      studentName: 'Sarah Whitfield',
+      studentEmail: 'sarah@example.com',
+    });
+
+    await classifyTicket(ticket.id, async () =>
+      success({
+        summary: 'Sarah Whitfield wants a refund for order ORD-993817.',
+      }),
+    );
+
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+
+    expect(stored.aiSummary).not.toContain('Sarah Whitfield');
+    expect(stored.aiSummary).not.toContain('ORD-993817');
+    expect(stored.aiSummary).toContain('[redacted]');
+  });
+
   it('redacts the student details before they reach the prompt', async () => {
     const ticket = await createTicket({
       subject: 'Refund for order ORD-993817',
@@ -229,6 +248,57 @@ describe('classifyTicket', () => {
     await expect(
       classifyTicket(ticket.id, async () => failure('rate_limited', true)),
     ).rejects.toThrow('the rate_limited failure');
+  });
+
+  it('leaves the ticket pending while a retryable failure is pending a retry', async () => {
+    const ticket = await createTicket();
+
+    await expect(
+      classifyTicket(ticket.id, async () => failure('rate_limited', true)),
+    ).rejects.toThrow('the rate_limited failure');
+
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+
+    expect(stored.categoryStatus).toBe('pending');
+    expect(stored.summaryStatus).toBe('pending');
+  });
+
+  it('records no failure event for a failure that will be retried', async () => {
+    const ticket = await createTicket();
+
+    await expect(
+      classifyTicket(ticket.id, async () => failure('rate_limited', true)),
+    ).rejects.toThrow('the rate_limited failure');
+
+    const ticketWithEvents = await prisma.ticket.findUniqueOrThrow({
+      where: { id: ticket.id },
+      include: { events: true },
+    });
+
+    expect(
+      ticketWithEvents.events.some((event) => event.type === 'classification.failed'),
+    ).toBe(false);
+  });
+
+  it('leaves no failure event behind when a retry succeeds', async () => {
+    const ticket = await createTicket();
+
+    await expect(
+      classifyTicket(ticket.id, async () => failure('rate_limited', true)),
+    ).rejects.toThrow('the rate_limited failure');
+
+    await classifyTicket(ticket.id, async () => success());
+
+    const ticketWithEvents = await prisma.ticket.findUniqueOrThrow({
+      where: { id: ticket.id },
+      include: { events: true },
+    });
+
+    const eventTypes = ticketWithEvents.events.map((event) => event.type);
+
+    expect(ticketWithEvents.categoryStatus).toBe('complete');
+    expect(eventTypes).toContain('classification.completed');
+    expect(eventTypes.filter((type) => type === 'classification.failed')).toHaveLength(0);
   });
 
   it('does nothing when the ticket no longer exists', async () => {
