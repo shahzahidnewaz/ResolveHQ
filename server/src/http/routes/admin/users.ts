@@ -74,6 +74,8 @@ adminUsersRouter.get('/users', async (req, res, next) => {
         ...(query.search ? { searchValue: query.search, searchField: 'email' as const } : {}),
         limit: query.limit,
         offset: query.offset,
+        sortBy: 'createdAt',
+        sortDirection: 'desc' as const,
       },
     });
 

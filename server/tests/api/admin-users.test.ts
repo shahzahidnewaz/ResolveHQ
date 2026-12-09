@@ -70,6 +70,20 @@ describe('admin user management API', () => {
     expect(users.find((user) => user.email === emails.agent)?.role).toBe('agent');
   });
 
+  it('orders the listed users by creation date, newest first', async () => {
+    const response = await request(app)
+      .get('/api/admin/users')
+      .set('Cookie', await adminCookie());
+
+    expect(response.status).toBe(200);
+
+    const users = response.body.users as Array<{ email: string; createdAt: string }>;
+    const timestamps = users.map((user) => new Date(user.createdAt).getTime());
+
+    expect(timestamps.length).toBeGreaterThan(1);
+    expect(timestamps).toEqual([...timestamps].sort((left, right) => right - left));
+  });
+
   it('creates a user with the requested role', async () => {
     const response = await request(app)
       .post('/api/admin/users')

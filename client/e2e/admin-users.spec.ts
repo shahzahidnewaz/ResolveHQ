@@ -14,24 +14,69 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-async function createAgent(request: APIRequestContext, agentEmail: string) {
+async function adminSession(request: APIRequestContext): Promise<string> {
   const login = await request.post('/api/auth/sign-in/email', {
     data: { email: adminEmail, password: adminPassword },
   });
   expect(login.status()).toBe(200);
 
+  const setCookie = login.headers()['set-cookie'];
+  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+  const session = cookies.find((value) => value && value.includes('session_token'));
+  expect(session).toBeTruthy();
+  return session!.split(';')[0]!;
+}
+
+async function createAgent(request: APIRequestContext, cookie: string, agentEmail: string) {
   const response = await request.post('/api/admin/users', {
+    headers: { cookie },
     data: { name: 'E2E Agent', email: agentEmail, password: agentPassword, role: 'agent' },
   });
   expect(response.status()).toBe(201);
 }
 
+async function removeUser(request: APIRequestContext, cookie: string, email: string) {
+  const listed = await request.get('/api/admin/users', {
+    headers: { cookie },
+    params: { search: email },
+  });
+  expect(listed.status()).toBe(200);
+
+  const body = JSON.parse(await listed.text()) as {
+    users: Array<{ id: string; email: string }>;
+  };
+  const target = body.users.find((user) => user.email === email);
+  if (!target) return;
+
+  const removed = await request.post('/api/auth/admin/remove-user', {
+    headers: { cookie, origin: 'http://localhost:5173' },
+    data: { userId: target.id },
+  });
+  expect(removed.status()).toBe(200);
+}
+
+async function searchFor(page: Page, email: string) {
+  await page.getByLabel('Search users').fill(email);
+  await expect(page.getByRole('listitem').filter({ hasText: email })).toBeVisible();
+}
+
 test.describe('admin user management', () => {
   let agentEmail: string;
+  let createdEmail: string | null = null;
+  let cookie: string;
 
   test.beforeEach(async ({ request }, workerInfo) => {
     agentEmail = `e2e-agent-${workerInfo.workerIndex}-${Date.now()}@example.com`;
-    await createAgent(request, agentEmail);
+    createdEmail = null;
+    cookie = await adminSession(request);
+    await createAgent(request, cookie, agentEmail);
+  });
+
+  test.afterEach(async ({ request }) => {
+    if (createdEmail) {
+      await removeUser(request, cookie, createdEmail);
+    }
+    await removeUser(request, cookie, agentEmail);
   });
 
   test('an admin reaches the users page and creates an agent', async ({ page }) => {
@@ -43,6 +88,7 @@ test.describe('admin user management', () => {
     await expect(page.getByText(agentEmail)).toBeVisible();
 
     const email = `e2e-created-${Date.now()}@example.com`;
+    createdEmail = email;
     await page.getByRole('button', { name: 'Add user' }).click();
     await page.getByLabel('Name').fill('Created In E2E');
     await page.getByLabel('Email').fill(email);
@@ -67,6 +113,7 @@ test.describe('admin user management', () => {
     await expect(page.getByTestId('current-user')).toBeVisible();
 
     await page.goto('/admin/users');
+    await searchFor(page, adminEmail!);
 
     const ownRow = page.getByRole('listitem').filter({ hasText: adminEmail! });
     await expect(ownRow).toBeVisible();
@@ -81,6 +128,7 @@ test.describe('admin user management', () => {
     await expect(page.getByTestId('current-user')).toBeVisible();
 
     await page.goto('/admin/users');
+    await searchFor(page, agentEmail);
 
     const otherRow = page.getByRole('listitem').filter({ hasText: agentEmail });
     await expect(otherRow).toBeVisible();
