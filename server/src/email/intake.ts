@@ -3,14 +3,15 @@ import { logger } from '../config/logger.ts';
 import { getBoss, hasBoss } from '../jobs/boss.ts';
 import { queueClassifyTicket } from '../jobs/classify-ticket.ts';
 import { detectAutoReply } from './auto-reply.ts';
-import { headerValue, senderEmail, senderName, type EmailHeader, type InboundPayload } from './postmark.ts';
-import { normaliseLineEndings, sanitiseHtmlBody, stripHtml } from './sanitise.ts';
 import {
-  findThreadReference,
-  ownMessageId,
-  threadKey,
-  type ThreadReference,
-} from './threading.ts';
+  headerValue,
+  senderEmail,
+  senderName,
+  type EmailHeader,
+  type InboundPayload,
+} from './postmark.ts';
+import { normaliseLineEndings, sanitiseHtmlBody, stripHtml } from './sanitise.ts';
+import { findThreadReference, ownMessageId, threadKey, type ThreadReference } from './threading.ts';
 
 export type IntakeOutcome =
   | { status: 'created'; ticketId: string; messageId: string }
@@ -105,9 +106,7 @@ async function collectThreadCandidates(sender: string | null): Promise<ThreadRef
   return candidates;
 }
 
-export async function ingestInboundEmail(
-  payload: InboundPayload,
-): Promise<IntakeOutcome> {
+export async function ingestInboundEmail(payload: InboundPayload): Promise<IntakeOutcome> {
   const messageId = payload.MessageID;
   const headers: EmailHeader[] = payload.Headers ?? [];
 

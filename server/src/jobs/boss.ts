@@ -31,9 +31,7 @@ export function createBoss(options: BossOptions = {}): PgBoss {
 let boss: PgBoss | null = null;
 
 export async function ensureQueues(instance: PgBoss): Promise<void> {
-  await Promise.all(
-    Object.values(JOB_QUEUES).map((queue) => instance.createQueue(queue)),
-  );
+  await Promise.all(Object.values(JOB_QUEUES).map((queue) => instance.createQueue(queue)));
 }
 
 export async function startBoss(): Promise<PgBoss> {
@@ -42,7 +40,9 @@ export async function startBoss(): Promise<PgBoss> {
   boss = createBoss();
 
   boss.on('error', (error: unknown) => {
-    logger.error('pg-boss error', { error: error instanceof Error ? error.message : String(error) });
+    logger.error('pg-boss error', {
+      error: error instanceof Error ? error.message : String(error),
+    });
   });
 
   await boss.start();

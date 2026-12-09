@@ -82,7 +82,5 @@ export function DashboardPage() {
 function StatusBadge({ health }: { health: HealthResponse | undefined }) {
   if (!health) return <span>Unknown</span>;
 
-  return (
-    <Badge variant={health.status === 'ok' ? 'success' : 'warning'}>{health.status}</Badge>
-  );
+  return <Badge variant={health.status === 'ok' ? 'success' : 'warning'}>{health.status}</Badge>;
 }

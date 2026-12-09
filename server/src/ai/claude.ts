@@ -202,9 +202,7 @@ export async function completeWithClaude<T>(
       return {
         ok: false,
         kind: 'refusal',
-        message:
-          details?.explanation ??
-          'Claude declined to answer this request',
+        message: details?.explanation ?? 'Claude declined to answer this request',
         retryable: false,
         usage,
         model,

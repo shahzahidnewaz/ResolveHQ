@@ -46,9 +46,7 @@ const TEST_DEFAULTS = {
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const isTest = source.NODE_ENV === 'test';
 
-  const parsed = envSchema.safeParse(
-    isTest ? { ...TEST_DEFAULTS, ...source } : source,
-  );
+  const parsed = envSchema.safeParse(isTest ? { ...TEST_DEFAULTS, ...source } : source);
 
   if (!parsed.success) {
     const issues = parsed.error.issues

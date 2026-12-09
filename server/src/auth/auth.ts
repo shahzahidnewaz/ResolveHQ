@@ -29,9 +29,7 @@ export const auth = betterAuth({
   },
 
   advanced: {
-    disableOriginCheck: env.BETTER_AUTH_FORCE_ORIGIN_CHECK
-      ? false
-      : undefined,
+    disableOriginCheck: env.BETTER_AUTH_FORCE_ORIGIN_CHECK ? false : undefined,
   },
 
   plugins: [

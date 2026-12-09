@@ -4,12 +4,7 @@ import { authClient } from '../lib/auth-client.ts';
 import { Button } from '../components/ui/button.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from '../components/ui/card.tsx';
+import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/card.tsx';
 
 function signInErrorMessage(status: number | undefined): string {
   if (status === 401) return 'Invalid email or password.';

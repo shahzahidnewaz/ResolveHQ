@@ -23,5 +23,11 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "prisma/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "prisma/**/*.ts",
+    "../tests/server/**/*.ts",
+    "../tests/e2e/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

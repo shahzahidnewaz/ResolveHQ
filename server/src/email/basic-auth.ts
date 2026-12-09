@@ -38,10 +38,7 @@ export function parseBasicAuth(header: string | undefined): {
   };
 }
 
-export function createBasicAuthGuard(
-  username: string,
-  password: string,
-): RequestHandler {
+export function createBasicAuthGuard(username: string, password: string): RequestHandler {
   return (req, res, next) => {
     const credentials = parseBasicAuth(req.headers.authorization);
 

@@ -34,8 +34,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const error = (payload as { error?: { code?: string; message?: string; fieldErrors?: Record<string, string[]> } })
-      ?.error;
+    const error = (
+      payload as {
+        error?: { code?: string; message?: string; fieldErrors?: Record<string, string[]> };
+      }
+    )?.error;
 
     throw new ApiError(
       response.status,
@@ -60,11 +63,7 @@ export const api = {
 };
 
 export const TICKET_STATUSES = ['Open', 'Resolved', 'Closed'] as const;
-export const TICKET_CATEGORIES = [
-  'GeneralQuestion',
-  'TechnicalQuestion',
-  'RefundRequest',
-] as const;
+export const TICKET_CATEGORIES = ['GeneralQuestion', 'TechnicalQuestion', 'RefundRequest'] as const;
 
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];

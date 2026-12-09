@@ -23,8 +23,7 @@ const LONG_DIGIT_RUN = /\b\d{7,}\b/g;
 const GREETING_NAME =
   /\b(?:hi|hey|hello|dear|thanks|thank you|regards|best regards|kind regards|sincerely|cheers|best)\b[,\s]+([A-Z][a-z]{1,20})/gi;
 
-const KNOWN_TITLES =
-  /\b(?:mr|mrs|ms|miss|dr|prof|professor|sir|madam)\.?\s+([A-Z][a-z]{1,20})/gi;
+const KNOWN_TITLES = /\b(?:mr|mrs|ms|miss|dr|prof|professor|sir|madam)\.?\s+([A-Z][a-z]{1,20})/gi;
 
 const PII_PATTERNS = [
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/,
@@ -83,16 +82,12 @@ function redactGreetingNames(text: string): string {
 }
 
 function redactOrderNumbers(text: string): string {
-  return text.replace(
-    ORDER_PATTERN,
-    (match, identifier: string) => match.replace(identifier, REDACTED),
+  return text.replace(ORDER_PATTERN, (match, identifier: string) =>
+    match.replace(identifier, REDACTED),
   );
 }
 
-export function redactPii(
-  text: string,
-  options: RedactionOptions = {},
-): string {
+export function redactPii(text: string, options: RedactionOptions = {}): string {
   const explicitNames = [
     ...(options.studentName ? [options.studentName] : []),
     ...(options.extraNames ?? []),

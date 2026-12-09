@@ -19,14 +19,23 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
     const { formErrors, fieldErrors } = z.flattenError(err);
     res.status(400).json({
-      error: { code: 'validation_error', message: 'Request validation failed', formErrors, fieldErrors },
+      error: {
+        code: 'validation_error',
+        message: 'Request validation failed',
+        formErrors,
+        fieldErrors,
+      },
     });
     return;
   }
 
   if (err instanceof AppError) {
     res.status(err.status).json({
-      error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.details ? { details: err.details } : {}),
+      },
     });
     return;
   }

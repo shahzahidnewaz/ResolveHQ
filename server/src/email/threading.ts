@@ -33,10 +33,7 @@ export function threadKey(subject: string | null, senderEmail: string | null): s
   return `${normaliseSubject(subject)}|${(senderEmail ?? '').toLowerCase()}`;
 }
 
-export function referencedMessageIds(
-  payload: InboundPayload,
-  headers: EmailHeader[],
-): string[] {
+export function referencedMessageIds(payload: InboundPayload, headers: EmailHeader[]): string[] {
   const ids = new Set<string>();
 
   const inReplyTo = headerValue(headers, 'In-Reply-To');
@@ -58,10 +55,7 @@ export function referencedMessageIds(
   return [...ids];
 }
 
-export function ownMessageId(
-  payload: InboundPayload,
-  headers: EmailHeader[],
-): string | null {
+export function ownMessageId(payload: InboundPayload, headers: EmailHeader[]): string | null {
   const header = headerValue(headers, 'Message-ID');
   if (header) {
     const normalised = normaliseMessageId(header);

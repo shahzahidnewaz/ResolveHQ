@@ -2,6 +2,7 @@
   "name": "resolvehq",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "AI-powered ticket management system for student support",
   "workspaces": ["server", "client"],
   "scripts": {
@@ -9,12 +10,13 @@
     "dev:server": "bun run --filter server dev",
     "dev:client": "bun run --filter client dev",
     "build": "bun run --filter '*' build",
-    "typecheck": "bun run --filter '*' typecheck",
-    "lint": "bun run --filter '*' lint",
-    "format": "bun run --filter '*' format",
-    "test": "bun run --filter server test",
+    "typecheck": "bun run --filter '*' typecheck && tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint server/src client/src tests",
+    "format": "bun run --filter '*' format && prettier --write \"tests/**/*.{ts,tsx}\"",
+    "test": "bun run --filter '*' test",
     "test:watch": "bun run --filter server test:watch",
-    "test:e2e": "bun run --filter client test:e2e",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "test:all": "bun run test && bun run test:e2e",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
@@ -31,5 +33,23 @@
   "packageManager": "bun@1.4.5",
   "trustedDependencies": [
     "@embedded-postgres/windows-x64"
-  ]
+  ],
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.18.0",
+    "@playwright/test": "1.65.2",
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/node": "22.19.1",
+    "@types/pg": "8.23.1",
+    "@types/sanitize-html": "2.16.2",
+    "@types/supertest": "7.2.1",
+    "express": "5.3.0",
+    "oxlint": "1.92.0",
+    "pg-boss": "12.41.0",
+    "prettier": "3.6.2",
+    "supertest": "7.1.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
 }

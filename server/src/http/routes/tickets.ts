@@ -4,10 +4,7 @@ import { fromPrisma } from 'pg-boss/dist/adapters/index.js';
 import { prisma } from '../../db/prisma.ts';
 import { requireAuth } from '../../auth/middleware.ts';
 import { AppError } from '../errors.ts';
-import {
-  TicketCategory,
-  TicketStatus,
-} from '../../generated/prisma/enums.ts';
+import { TicketCategory, TicketStatus } from '../../generated/prisma/enums.ts';
 import { getBoss, hasBoss } from '../../jobs/boss.ts';
 import { queueSendEmail } from '../../jobs/send-email.ts';
 import type { Prisma, Ticket } from '../../generated/prisma/client.ts';
@@ -50,9 +47,7 @@ const updateBodySchema = z
   })
   .refine(
     (body) =>
-      body.status !== undefined ||
-      body.category !== undefined ||
-      body.assignedToId !== undefined,
+      body.status !== undefined || body.category !== undefined || body.assignedToId !== undefined,
     { message: 'Provide a status, a category or an assignee to update' },
   );
 
@@ -136,11 +131,7 @@ function buildWhere(query: z.infer<typeof listQuerySchema>): Prisma.TicketWhereI
     const contains = { contains: query.search, mode: 'insensitive' as const };
     where.AND = [
       {
-        OR: [
-          { subject: contains },
-          { studentEmail: contains },
-          { studentName: contains },
-        ],
+        OR: [{ subject: contains }, { studentEmail: contains }, { studentName: contains }],
       },
     ];
   }

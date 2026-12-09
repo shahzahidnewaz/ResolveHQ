@@ -56,9 +56,11 @@ export async function sendViaPostmark(email: OutboundEmail): Promise<SendResult>
     return { ok: false, error: message };
   }
 
-  const body = (await response.json().catch(() => null)) as
-    | { MessageID?: string; Message?: string; ErrorCode?: number }
-    | null;
+  const body = (await response.json().catch(() => null)) as {
+    MessageID?: string;
+    Message?: string;
+    ErrorCode?: number;
+  } | null;
 
   if (!response.ok) {
     const message = body?.Message ?? `Postmark returned ${response.status}`;

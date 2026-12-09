@@ -9,10 +9,7 @@ import {
   CLASSIFICATION_SYSTEM_PROMPT,
   ClassificationSchema,
 } from '../ai/classify-prompt.ts';
-import {
-  completeWithClaude,
-  type ClaudeResult,
-} from '../ai/claude.ts';
+import { completeWithClaude, type ClaudeResult } from '../ai/claude.ts';
 
 export type ClassifyTicketJob = {
   ticketId: string;
@@ -23,21 +20,15 @@ export async function queueClassifyTicket(
   ticketId: string,
   queue: string = JOB_QUEUES.classifyTicket,
 ): Promise<string | null> {
-  return boss.send(
-    queue,
-    { ticketId } satisfies ClassifyTicketJob,
-    {
-      retryLimit: 3,
-      retryDelay: 30,
-      retryBackoff: true,
-      expireInSeconds: 60 * 60,
-    },
-  );
+  return boss.send(queue, { ticketId } satisfies ClassifyTicketJob, {
+    retryLimit: 3,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 60 * 60,
+  });
 }
 
-export type ClassificationRunner = (
-  prompt: string,
-) => Promise<ClaudeResult<unknown>>;
+export type ClassificationRunner = (prompt: string) => Promise<ClaudeResult<unknown>>;
 
 const MAX_BODY_LENGTH = 8_000;
 
@@ -67,7 +58,10 @@ export async function classifyTicket(
   });
 
   const body = redactPii(
-    ticket.messages.map((message) => message.body).join('\n\n').slice(0, MAX_BODY_LENGTH),
+    ticket.messages
+      .map((message) => message.body)
+      .join('\n\n')
+      .slice(0, MAX_BODY_LENGTH),
     {
       studentName: ticket.studentName,
       studentEmail: ticket.studentEmail,
@@ -169,28 +163,23 @@ export function registerClassifyWorker(
   runner: ClassificationRunner = defaultRunner,
   queue: string = JOB_QUEUES.classifyTicket,
 ): void {
-  void boss.work<ClassifyTicketJob>(
-    queue,
-    { batchSize: 5, perJobResults: true },
-    async (jobs) => {
-      return Promise.all(
-        jobs.map(async (job) => {
-          try {
-            await classifyTicket(job.data.ticketId, runner);
-            return { id: job.id, status: 'completed' as const };
-          } catch (error) {
-            const message =
-              error instanceof Error ? error.message : String(error);
+  void boss.work<ClassifyTicketJob>(queue, { batchSize: 5, perJobResults: true }, async (jobs) => {
+    return Promise.all(
+      jobs.map(async (job) => {
+        try {
+          await classifyTicket(job.data.ticketId, runner);
+          return { id: job.id, status: 'completed' as const };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
 
-            logger.error('the classification job failed', {
-              ticketId: job.data.ticketId,
-              error: message,
-            });
+          logger.error('the classification job failed', {
+            ticketId: job.data.ticketId,
+            error: message,
+          });
 
-            return { id: job.id, status: 'failed' as const, output: message };
-          }
-        }),
-      );
-    },
-  );
+          return { id: job.id, status: 'failed' as const, output: message };
+        }
+      }),
+    );
+  });
 }

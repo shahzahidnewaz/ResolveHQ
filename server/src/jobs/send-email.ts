@@ -37,50 +37,46 @@ export function registerSendEmailWorker(
   send: SendEmailSender = sendViaPostmark,
   queue: string = JOB_QUEUES.sendEmail,
 ): void {
-  void boss.work<SendEmailJob>(
-    queue,
-    { batchSize: 10, perJobResults: true },
-    async (jobs) => {
-      const results = [];
+  void boss.work<SendEmailJob>(queue, { batchSize: 10, perJobResults: true }, async (jobs) => {
+    const results = [];
 
-      for (const job of jobs) {
-        const { ticketId, messageId, to, subject, body } = job.data;
+    for (const job of jobs) {
+      const { ticketId, messageId, to, subject, body } = job.data;
 
-        const result = await send({ to, subject, textBody: body });
+      const result = await send({ to, subject, textBody: body });
 
-        if (!result.ok) {
-          logger.error('sending the reply failed', {
-            ticketId,
-            messageId,
-            error: result.error,
-          });
-          results.push({ id: job.id, status: 'failed' as const, output: result.error });
-          continue;
-        }
-
-        await prisma.ticket.update({
-          where: { id: ticketId },
-          data: {
-            messages: {
-              updateMany: {
-                where: { id: messageId },
-                data: { postmarkMessageId: result.messageId ?? null },
-              },
-            },
-            events: {
-              create: {
-                type: 'reply.sent',
-                metadata: { messageId, postmarkMessageId: result.messageId ?? null },
-              },
-            },
-          },
+      if (!result.ok) {
+        logger.error('sending the reply failed', {
+          ticketId,
+          messageId,
+          error: result.error,
         });
-
-        logger.info('reply sent', { ticketId, messageId });
-        results.push({ id: job.id, status: 'completed' as const });
+        results.push({ id: job.id, status: 'failed' as const, output: result.error });
+        continue;
       }
 
-      return results;
-    },
-  );
+      await prisma.ticket.update({
+        where: { id: ticketId },
+        data: {
+          messages: {
+            updateMany: {
+              where: { id: messageId },
+              data: { postmarkMessageId: result.messageId ?? null },
+            },
+          },
+          events: {
+            create: {
+              type: 'reply.sent',
+              metadata: { messageId, postmarkMessageId: result.messageId ?? null },
+            },
+          },
+        },
+      });
+
+      logger.info('reply sent', { ticketId, messageId });
+      results.push({ id: job.id, status: 'completed' as const });
+    }
+
+    return results;
+  });
 }

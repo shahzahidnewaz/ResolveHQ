@@ -97,12 +97,14 @@ server/          Express API
     http/        Routes, middleware, error handling
     jobs/        pg-boss queue setup
   scripts/       Local Postgres launcher
-  tests/         Vitest unit and API tests
 client/          React dashboard
   src/
     components/  UI primitives (shadcn/ui style)
     lib/         API client and helpers
     pages/       Route components
+tests/           All tests live here
+  server/        Vitest unit and API tests
+  client/        Vitest component and unit tests
   e2e/           Playwright end-to-end tests
 ```
 
@@ -148,7 +150,7 @@ before the app starts, so the application process does not need schema-mutation 
 Support emails contain student names, email addresses and order details. The logger in
 `server/src/config/logger.ts` redacts those fields by construction rather than by convention: a
 forbidden key is replaced with `[redacted]`, and anything that looks like an email address is
-masked in string values. `server/tests/unit/logger.test.ts` covers this behaviour.
+masked in string values. `tests/server/unit/logger.test.ts` covers this behaviour.
 
 ## Roadmap
 

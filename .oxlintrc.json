@@ -30,6 +30,12 @@
       "rules": {
         "eslint/no-await-in-loop": "off"
       }
+    },
+    {
+      "files": ["tests/**/*.ts", "tests/**/*.tsx"],
+      "rules": {
+        "eslint/no-await-in-loop": "off"
+      }
     }
   ]
 }

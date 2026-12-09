@@ -47,7 +47,10 @@ export function AdminUsersPage() {
   });
 
   const updateUser = useMutation({
-    mutationFn: ({ userId, ...body }: { userId: string } & { name?: string; role?: 'admin' | 'agent' }) =>
+    mutationFn: ({
+      userId,
+      ...body
+    }: { userId: string } & { name?: string; role?: 'admin' | 'agent' }) =>
       adminApi.updateUser(userId, body),
     onSuccess: async () => {
       setNotice('User updated.');
@@ -81,7 +84,10 @@ export function AdminUsersPage() {
             Create agent accounts and control who can reach ResolveHQ.
           </p>
         </div>
-        <Button onClick={() => setCreating((value) => !value)} variant={creating ? 'outline' : 'default'}>
+        <Button
+          onClick={() => setCreating((value) => !value)}
+          variant={creating ? 'outline' : 'default'}
+        >
           <UserPlus className="size-4" />
           {creating ? 'Cancel' : 'Add user'}
         </Button>
@@ -157,7 +163,12 @@ function CreateUserForm({
   onSubmit,
 }: {
   pending: boolean;
-  onSubmit: (values: { name: string; email: string; password: string; role: 'admin' | 'agent' }) => void;
+  onSubmit: (values: {
+    name: string;
+    email: string;
+    password: string;
+    role: 'admin' | 'agent';
+  }) => void;
 }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -258,7 +269,9 @@ function UserRow({
         ) : null}
       </div>
       <div className="flex items-center gap-3">
-        <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>{user.role ?? 'none'}</Badge>
+        <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+          {user.role ?? 'none'}
+        </Badge>
         <select
           aria-label={`Role for ${user.email}`}
           value={user.role ?? 'agent'}

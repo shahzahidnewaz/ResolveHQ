@@ -1,10 +1,7 @@
 import { z } from 'zod/v4';
 import { TicketCategory } from '../generated/prisma/enums.ts';
 
-export const CLASSIFICATION_CATEGORIES = Object.values(TicketCategory) as [
-  string,
-  ...string[],
-];
+export const CLASSIFICATION_CATEGORIES = Object.values(TicketCategory) as [string, ...string[]];
 
 export const ClassificationSchema = z.object({
   category: z.enum(CLASSIFICATION_CATEGORIES),

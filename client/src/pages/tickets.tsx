@@ -38,9 +38,7 @@ type Filters = {
 
 export function TicketsPage() {
   const [filters, setFilters] = useState<Filters>({ status: '', category: '', search: '' });
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: 'createdAt', desc: true },
-  ]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }]);
   const [page, setPage] = useState(0);
 
   const sort = sorting[0];
@@ -244,9 +242,7 @@ export function TicketsPage() {
         <CardHeader>
           <CardTitle>All tickets</CardTitle>
           <CardDescription>
-            {tickets.isPending
-              ? 'Loading…'
-              : `${total} ticket${total === 1 ? '' : 's'}`}
+            {tickets.isPending ? 'Loading…' : `${total} ticket${total === 1 ? '' : 's'}`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -257,7 +253,10 @@ export function TicketsPage() {
           ) : null}
 
           {!tickets.isPending && !tickets.isError && rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-testid="no-results">
+            <div
+              className="flex flex-col items-center gap-2 py-12 text-center"
+              data-testid="no-results"
+            >
               <p className="font-medium">No tickets found</p>
               <p className="text-sm text-muted-foreground">
                 {hasFilters
@@ -293,10 +292,7 @@ export function TicketsPage() {
                               className="inline-flex items-center gap-1 hover:text-foreground"
                               onClick={header.column.getToggleSortingHandler()}
                             >
-                              {flexRender(
-                                header.column.columnDef.header,
-                                header.getContext(),
-                              )}
+                              {flexRender(header.column.columnDef.header, header.getContext())}
                               {header.column.getIsSorted() === 'asc' ? '↑' : null}
                               {header.column.getIsSorted() === 'desc' ? '↓' : null}
                             </button>
@@ -353,8 +349,7 @@ export function TicketsPage() {
 }
 
 function StatusBadge({ status }: { status: TicketStatus }) {
-  const variant =
-    status === 'Open' ? 'warning' : status === 'Resolved' ? 'success' : 'secondary';
+  const variant = status === 'Open' ? 'warning' : status === 'Resolved' ? 'success' : 'secondary';
   return <Badge variant={variant}>{status}</Badge>;
 }
 

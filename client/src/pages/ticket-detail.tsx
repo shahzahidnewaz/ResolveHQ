@@ -51,8 +51,7 @@ export function TicketDetailPage() {
   });
 
   const reply = useMutation({
-    mutationFn: (body: { body: string; status?: TicketStatus }) =>
-      ticketsApi.reply(ticketId, body),
+    mutationFn: (body: { body: string; status?: TicketStatus }) => ticketsApi.reply(ticketId, body),
     onSuccess: async () => {
       setReplyError(null);
       setReplySent(true);
@@ -89,17 +88,22 @@ export function TicketDetailPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Link to="/tickets" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          <Link
+            to="/tickets"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
             Back to tickets
           </Link>
           <h2 className="text-2xl font-semibold tracking-tight">{data.subject}</h2>
-          <p className="text-sm text-muted-foreground">
-            {data.studentName ?? data.studentEmail}
-          </p>
+          <p className="text-sm text-muted-foreground">{data.studentName ?? data.studentEmail}</p>
         </div>
         <Badge
           variant={
-            data.status === 'Open' ? 'warning' : data.status === 'Resolved' ? 'success' : 'secondary'
+            data.status === 'Open'
+              ? 'warning'
+              : data.status === 'Resolved'
+                ? 'success'
+                : 'secondary'
           }
         >
           {data.status}
@@ -124,9 +128,7 @@ export function TicketDetailPage() {
               <select
                 id="detail-status"
                 value={data.status}
-                onChange={(event) =>
-                  update.mutate({ status: event.target.value as TicketStatus })
-                }
+                onChange={(event) => update.mutate({ status: event.target.value as TicketStatus })}
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
                 {TICKET_STATUSES.map((status) => (
