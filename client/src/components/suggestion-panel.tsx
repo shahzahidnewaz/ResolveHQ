@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BookOpen, Send, Sparkles, Trash2, WandSparkles } from 'lucide-react';
 import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
 import { Label } from './ui/label.tsx';
@@ -50,7 +51,22 @@ export function SuggestionPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="outline" onClick={onGenerate} disabled={generating}>
-          {generating ? 'Drafting…' : latest ? 'Regenerate draft' : 'Draft a reply'}
+          {generating ? (
+            <>
+              <WandSparkles className="size-4 animate-pulse" />
+              Drafting…
+            </>
+          ) : latest ? (
+            <>
+              <WandSparkles className="size-4" />
+              Regenerate draft
+            </>
+          ) : (
+            <>
+              <WandSparkles className="size-4" />
+              Draft a reply
+            </>
+          )}
         </Button>
 
         {latest ? (
@@ -69,14 +85,17 @@ export function SuggestionPanel({
       </div>
 
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
           {error}
-        </p>
+        </div>
       ) : null}
 
       {latest ? (
         <>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="suggestion-body">Suggested reply</Label>
             {latest.answerable ? (
               <Badge variant="success">Answered from the knowledge base</Badge>
@@ -91,16 +110,21 @@ export function SuggestionPanel({
             id="suggestion-body"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            className="min-h-48"
             rows={8}
             readOnly={locked}
           />
 
           {citedTitles.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <Label>Cited articles</Label>
+              <Label className="flex items-center gap-1.5">
+                <BookOpen className="size-3.5" />
+                Cited articles
+              </Label>
               <ul className="flex flex-col gap-1" data-testid="cited-articles">
                 {citedTitles.map((title) => (
-                  <li key={title} className="text-sm text-muted-foreground">
+                  <li key={title} className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Sparkles className="size-3 shrink-0" />
                     {title}
                   </li>
                 ))}
@@ -114,6 +138,7 @@ export function SuggestionPanel({
               onClick={() => onSend(latest.id, draft)}
               disabled={sending || locked || draft.trim().length === 0}
             >
+              <Send className="size-4" />
               {sending ? 'Sending…' : 'Send this reply'}
             </Button>
 
@@ -128,18 +153,24 @@ export function SuggestionPanel({
 
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => onDiscard(latest.id)}
               disabled={locked}
             >
+              <Trash2 className="size-4" />
               Discard
             </Button>
           </div>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          No draft yet. Generate one to see a reply grounded in the knowledge base.
-        </p>
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-muted">
+            <Sparkles className="size-5 text-muted-foreground" />
+          </span>
+          <p className="text-sm text-muted-foreground">
+            No draft yet. Generate one to see a reply grounded in the knowledge base.
+          </p>
+        </div>
       )}
     </div>
   );

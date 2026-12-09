@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+import { adminEmail, adminPassword } from './helpers.ts';
 
 test.skip(!adminEmail || !adminPassword, 'SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set');
 

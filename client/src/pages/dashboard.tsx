@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Clock, Database, Inbox, MessageSquare, Server, Sparkles } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  Clock,
+  Database,
+  Inbox,
+  MessageSquare,
+  Server,
+  Sparkles,
+} from 'lucide-react';
 import {
   api,
   dashboardApi,
@@ -17,6 +26,8 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
+import { Skeleton } from '../components/ui/skeleton.tsx';
+import { PageHeader } from '../components/page-header.tsx';
 
 const RANGES = [
   { days: 7, label: '7 days' },
@@ -41,102 +52,94 @@ export function DashboardPage() {
   const data = stats.data;
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-2xl font-semibold tracking-tight">Dashboard</h2>
-          <p className="text-sm text-muted-foreground">
-            Ticket volume and progress for the last {days} days.
-          </p>
-        </div>
-
-        <div className="flex gap-1 rounded-md border border-input p-1">
-          {RANGES.map((range) => (
-            <button
-              key={range.days}
-              type="button"
-              onClick={() => setDays(range.days)}
-              aria-pressed={days === range.days}
-              className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
-                days === range.days
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-              }`}
-            >
-              {range.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Dashboard"
+        description={`Ticket volume and progress for the last ${days} days.`}
+        actions={
+          <div className="flex gap-1 rounded-lg border border-border bg-card p-1 shadow-xs">
+            {RANGES.map((range) => (
+              <button
+                key={range.days}
+                type="button"
+                onClick={() => setDays(range.days)}
+                aria-pressed={days === range.days}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  days === range.days
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                }`}
+              >
+                {range.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {stats.isError ? (
-        <p className="text-sm text-destructive" role="alert">
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
           Could not load the dashboard figures.
-        </p>
+        </div>
       ) : null}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader>
-            <CardDescription className="flex items-center gap-2">
-              <Inbox className="size-4" />
-              Tickets
-            </CardDescription>
-            <CardTitle data-testid="stat-total">
-              {stats.isPending ? '—' : (data?.total ?? 0)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Created in the last {days} days.
-          </CardContent>
-        </Card>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          icon={Inbox}
+          label="Tickets"
+          value={stats.isPending ? null : (data?.total ?? 0)}
+          testId="stat-total"
+          footer={stats.isPending ? null : `Created in the last ${days} days.`}
+        />
 
-        <Card>
-          <CardHeader>
-            <CardDescription className="flex items-center gap-2">
-              <Clock className="size-4" />
-              Average response
-            </CardDescription>
-            <CardTitle data-testid="stat-response-time">
-              {stats.isPending ? '—' : formatHours(data?.responseTime.averageHours)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {data ? `Across ${data.responseTime.resolvedCount} closed tickets.` : ' '}
-          </CardContent>
-        </Card>
+        <StatCard
+          icon={Clock}
+          label="Average response"
+          value={stats.isPending ? null : formatHours(data?.responseTime.averageHours)}
+          testId="stat-response-time"
+          footer={
+            stats.isPending
+              ? null
+              : data
+                ? `Across ${data.responseTime.resolvedCount} closed tickets.`
+                : null
+          }
+        />
 
-        <Card>
-          <CardHeader>
-            <CardDescription className="flex items-center gap-2">
-              <Sparkles className="size-4" />
-              Suggested replies
-            </CardDescription>
-            <CardTitle data-testid="stat-suggestions">
-              {stats.isPending ? '—' : (data?.suggestions.total ?? 0)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {data ? `${data.suggestions.sent} sent, ${data.suggestions.discarded} discarded.` : ' '}
-          </CardContent>
-        </Card>
+        <StatCard
+          icon={Sparkles}
+          label="Suggested replies"
+          value={stats.isPending ? null : (data?.suggestions.total ?? 0)}
+          testId="stat-suggestions"
+          footer={
+            stats.isPending
+              ? null
+              : data
+                ? `${data.suggestions.sent} sent, ${data.suggestions.discarded} discarded.`
+                : null
+          }
+        />
 
-        <Card>
-          <CardHeader>
-            <CardDescription className="flex items-center gap-2">
-              <MessageSquare className="size-4" />
-              Sent unchanged
-            </CardDescription>
-            <CardTitle data-testid="stat-sent-unchanged">
-              {stats.isPending
-                ? '—'
-                : percentage(data?.suggestions.sentUnchanged, data?.suggestions.sent)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {data ? `${data.suggestions.unanswered} drafts were not answerable.` : ' '}
-          </CardContent>
-        </Card>
+        <StatCard
+          icon={MessageSquare}
+          label="Sent unchanged"
+          value={
+            stats.isPending
+              ? null
+              : percentage(data?.suggestions.sentUnchanged, data?.suggestions.sent)
+          }
+          testId="stat-sent-unchanged"
+          footer={
+            stats.isPending
+              ? null
+              : data
+                ? `${data.suggestions.unanswered} drafts were not answerable.`
+                : null
+          }
+        />
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
@@ -149,22 +152,31 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-2">
+              {stats.isPending
+                ? [0, 1, 2].map((key) => (
+                    <li key={key}>
+                      <Skeleton className="h-10 w-full rounded-lg" />
+                    </li>
+                  ))
+                : null}
               {(data?.statuses ?? []).map((entry) => (
                 <li key={entry.status}>
                   <Link
                     to={ticketListLink({ status: entry.status })}
-                    className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
+                    className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
                     data-testid={`status-${entry.status}`}
                   >
                     <span className="flex items-center gap-2">
                       <StatusDot status={entry.status} />
                       {entry.status}
                     </span>
-                    <span className="font-medium tabular-nums">{entry.count}</span>
+                    <span className="flex items-center gap-1.5 font-semibold tabular-nums">
+                      {entry.count}
+                      <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </span>
                   </Link>
                 </li>
               ))}
-              {stats.isPending ? <li className="text-sm text-muted-foreground">Loading…</li> : null}
             </ul>
           </CardContent>
         </Card>
@@ -178,15 +190,25 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-2">
+              {stats.isPending
+                ? [0, 1, 2].map((key) => (
+                    <li key={key}>
+                      <Skeleton className="h-10 w-full rounded-lg" />
+                    </li>
+                  ))
+                : null}
               {(data?.categories ?? []).map((entry) => (
                 <li key={entry.category}>
                   <Link
                     to={ticketListLink({ category: entry.category })}
-                    className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
+                    className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
                     data-testid={`category-${entry.category}`}
                   >
                     <span>{entry.category}</span>
-                    <span className="font-medium tabular-nums">{entry.count}</span>
+                    <span className="flex items-center gap-1.5 font-semibold tabular-nums">
+                      {entry.count}
+                      <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -194,16 +216,15 @@ export function DashboardPage() {
                 <li>
                   <Link
                     to={ticketListLink({})}
-                    className="flex items-center justify-between rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent"
                   >
                     <span>Not categorised yet</span>
-                    <span className="font-medium tabular-nums">
+                    <span className="font-semibold tabular-nums">
                       {data.categories[0]!.unclassified}
                     </span>
                   </Link>
                 </li>
               ) : null}
-              {stats.isPending ? <li className="text-sm text-muted-foreground">Loading…</li> : null}
             </ul>
           </CardContent>
         </Card>
@@ -217,33 +238,33 @@ export function DashboardPage() {
         <CardContent>
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Activity className="size-4" />
+              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Activity className="size-3.5" />
                 Status
               </span>
               {health.isPending ? (
-                <span className="text-sm">Checking…</span>
+                <Skeleton className="h-5 w-20" />
               ) : health.isError ? (
-                <span className="text-sm text-destructive">Unreachable</span>
+                <span className="text-sm font-medium text-destructive">Unreachable</span>
               ) : (
                 <StatusBadge health={health.data} />
               )}
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Database className="size-4" />
+              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Database className="size-3.5" />
                 Database
               </span>
-              <span className="text-sm">{health.data?.database ?? '—'}</span>
+              <span className="text-sm font-medium">{health.data?.database ?? '—'}</span>
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Server className="size-4" />
+              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Server className="size-3.5" />
                 Uptime
               </span>
-              <span className="text-sm">
+              <span className="text-sm font-medium">
                 {health.data ? `${Math.floor(health.data.uptimeSeconds / 60)} min` : '—'}
               </span>
             </div>
@@ -251,6 +272,41 @@ export function DashboardPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  footer,
+  testId,
+}: {
+  icon: typeof Inbox;
+  label: string;
+  value: string | number | null;
+  footer: string | null;
+  testId: string;
+}) {
+  return (
+    <Card className="transition-shadow hover:shadow-md">
+      <CardHeader className="pb-3">
+        <CardDescription className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide">
+          <Icon className="size-3.5" />
+          {label}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {value === null ? (
+          <Skeleton className="h-8 w-20" />
+        ) : (
+          <p className="text-3xl font-semibold tracking-tight tabular-nums" data-testid={testId}>
+            {value}
+          </p>
+        )}
+        {footer ? <p className="mt-2 text-xs text-muted-foreground">{footer}</p> : null}
+      </CardContent>
+    </Card>
   );
 }
 

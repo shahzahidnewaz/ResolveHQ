@@ -1,6 +1,8 @@
+import { RefreshCw, Sparkles } from 'lucide-react';
 import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
 import { Label } from './ui/label.tsx';
+import { Separator } from './ui/separator.tsx';
 import type { AiStatus, TicketCategory } from '../lib/api.ts';
 
 type AiPanelProps = {
@@ -48,14 +50,21 @@ export function AiPanel({
   const summaryMessage = statusMessage(summaryStatus, 'summary');
 
   return (
-    <div className="mt-6 flex flex-col gap-6">
+    <div className="mt-6 flex flex-col gap-5">
+      <Separator />
+
+      <div className="flex items-center gap-2">
+        <Sparkles className="size-4 text-muted-foreground" />
+        <span className="text-sm font-semibold">AI analysis</span>
+      </div>
+
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <Label>AI category</Label>
           <div className="flex items-center gap-2">
             {statusBadge(categoryStatus)}
             {aiCategory ? (
-              <span className="text-sm" data-testid="ai-category">
+              <span className="text-sm font-medium" data-testid="ai-category">
                 {aiCategory}
               </span>
             ) : null}
@@ -79,7 +88,10 @@ export function AiPanel({
           </p>
         ) : null}
         {summaryStatus === 'complete' && aiSummary ? (
-          <p className="rounded-md border border-border p-3 text-sm" data-testid="ai-summary">
+          <p
+            className="rounded-lg border border-border bg-muted/40 p-3 text-sm"
+            data-testid="ai-summary"
+          >
             {aiSummary}
           </p>
         ) : null}
@@ -87,6 +99,7 @@ export function AiPanel({
 
       <div>
         <Button type="button" variant="outline" onClick={onReclassify} disabled={reclassifying}>
+          <RefreshCw className={reclassifying ? 'size-4 animate-spin' : 'size-4'} />
           {reclassifying ? 'Reclassifying…' : 'Reclassify'}
         </Button>
       </div>

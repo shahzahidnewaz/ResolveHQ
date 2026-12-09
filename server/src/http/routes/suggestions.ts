@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { fromPrisma } from 'pg-boss/dist/adapters/index.js';
 import { prisma } from '../../db/prisma.ts';
@@ -19,15 +19,21 @@ export const ticketSuggestionsRouter: Router = Router();
 suggestionsRouter.use(requireAuth);
 ticketSuggestionsRouter.use(requireAuth);
 
+function accountKey(req: Parameters<RequestHandler>[0]): string {
+  return req.user?.id ?? req.ip ?? 'unknown';
+}
+
 const suggestionLimiter = createRateLimiter({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.RATE_LIMIT_SUGGESTION,
+  keyGenerator: accountKey,
   message: 'Too many reply suggestions requested, try again shortly',
 });
 
 const sendLimiter = createRateLimiter({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.RATE_LIMIT_REPLY,
+  keyGenerator: accountKey,
   message: 'Too many replies sent, try again shortly',
 });
 

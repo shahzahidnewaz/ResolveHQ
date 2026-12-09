@@ -1,11 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { BookOpen, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { ApiError, knowledgeApi, type KnowledgeArticle } from '../lib/api.ts';
 import { Button } from '../components/ui/button.tsx';
-import { Input } from '../components/ui/input.tsx';
-import { Label } from '../components/ui/label.tsx';
-import { Textarea } from '../components/ui/textarea.tsx';
 import {
   Card,
   CardContent,
@@ -13,6 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Skeleton } from '../components/ui/skeleton.tsx';
+import { Textarea } from '../components/ui/textarea.tsx';
+import { PageHeader } from '../components/page-header.tsx';
 
 export function AdminKnowledgePage() {
   const queryClient = useQueryClient();
@@ -76,40 +78,37 @@ export function AdminKnowledgePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Knowledge base</h2>
-          <p className="text-sm text-muted-foreground">
-            These articles are the only source a suggested reply can draw on.
-          </p>
-        </div>
-        <Button onClick={() => setCreating(true)}>New article</Button>
-      </div>
+      <PageHeader
+        title="Knowledge base"
+        description="These articles are the only source a suggested reply can draw on."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus className="size-4" />
+            New article
+          </Button>
+        }
+      />
 
       {notice ? (
-        <p className="text-sm text-emerald-700" role="status">
+        <div
+          className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+          role="status"
+        >
+          <Check className="size-4" />
           {notice}
-        </p>
+        </div>
       ) : null}
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
           {error}
-        </p>
+        </div>
       ) : null}
 
-      <div className="flex items-center gap-2">
-        <Search className="size-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by title or content"
-          aria-label="Search articles"
-          className="max-w-sm"
-        />
-      </div>
-
       {creating ? (
-        <Card>
+        <Card className="border-primary/30">
           <CardHeader>
             <CardTitle>New article</CardTitle>
             <CardDescription>
@@ -127,7 +126,7 @@ export function AdminKnowledgePage() {
       ) : null}
 
       {editing ? (
-        <Card>
+        <Card className="border-primary/30">
           <CardHeader>
             <CardTitle>Edit article</CardTitle>
             <CardDescription>{editing.title}</CardDescription>
@@ -144,23 +143,49 @@ export function AdminKnowledgePage() {
       ) : null}
 
       <Card>
-        <CardHeader>
-          <CardTitle>Articles</CardTitle>
-          <CardDescription>
-            {articles.data ? `${articles.data.total} article(s)` : 'Loading…'}
-          </CardDescription>
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <CardTitle>Articles</CardTitle>
+              <CardDescription>
+                {articles.data ? `${articles.data.total} article(s)` : 'Loading…'}
+              </CardDescription>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by title or content"
+                aria-label="Search articles"
+                className="w-full pl-8"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {articles.isPending ? (
-            <p className="text-sm text-muted-foreground">Loading articles…</p>
+            <div className="flex flex-col gap-3">
+              {[0, 1, 2].map((key) => (
+                <Skeleton key={key} className="h-16 w-full rounded-lg" />
+              ))}
+            </div>
           ) : null}
           {articles.isError ? (
-            <p className="text-sm text-destructive" role="alert">
+            <div
+              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
               Could not load articles.
-            </p>
+            </div>
           ) : null}
           {articles.data && articles.data.articles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No articles match this search.</p>
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+                <BookOpen className="size-6 text-muted-foreground" />
+              </span>
+              <p className="text-sm text-muted-foreground">No articles match this search.</p>
+            </div>
           ) : null}
           {articles.data && articles.data.articles.length > 0 ? (
             <ul className="flex flex-col divide-y divide-border">
@@ -178,6 +203,7 @@ export function AdminKnowledgePage() {
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEditing(article)}>
+                      <Pencil className="size-3.5" />
                       Edit
                     </Button>
                     <Button
@@ -185,6 +211,7 @@ export function AdminKnowledgePage() {
                       size="sm"
                       onClick={() => deleteArticle.mutate(article.id)}
                     >
+                      <Trash2 className="size-3.5" />
                       Delete
                     </Button>
                   </div>
@@ -223,24 +250,26 @@ function ArticleForm({
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="article-title">Title</Label>
-        <Input
-          id="article-title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Resetting your course password"
-        />
-      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="article-title">Title</Label>
+          <Input
+            id="article-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Resetting your course password"
+          />
+        </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="article-slug">Slug</Label>
-        <Input
-          id="article-slug"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-          placeholder="resetting-your-course-password"
-        />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="article-slug">Slug</Label>
+          <Input
+            id="article-slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            placeholder="resetting-your-course-password"
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -249,6 +278,7 @@ function ArticleForm({
           id="article-content"
           value={content}
           onChange={(event) => setContent(event.target.value)}
+          className="min-h-48"
           rows={12}
         />
       </div>

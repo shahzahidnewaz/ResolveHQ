@@ -1,38 +1,16 @@
+import { expect, test } from '@playwright/test';
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type APIResponse,
-  type Page,
-} from '@playwright/test';
-
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  adminEmail,
+  adminPassword,
+  apiSignIn,
+  readJson,
+  signIn,
+} from './helpers.ts';
 
 test.skip(
   !adminEmail || !adminPassword,
   'SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set; run `bun run db:seed`',
 );
-
-async function readJson<T>(response: APIResponse): Promise<T> {
-  return JSON.parse(await response.text()) as T;
-}
-
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(adminEmail!);
-  await page.getByLabel('Password').fill(adminPassword!);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByTestId('current-user')).toBeVisible();
-}
-
-async function apiSignIn(request: APIRequestContext) {
-  const login = await request.post('/api/auth/sign-in/email', {
-    data: { email: adminEmail, password: adminPassword },
-  });
-  expect(login.status()).toBe(200);
-  return login.headers()['set-cookie'] ?? '';
-}
 
 test.describe('the dashboard', () => {
   let apiCookie = '';

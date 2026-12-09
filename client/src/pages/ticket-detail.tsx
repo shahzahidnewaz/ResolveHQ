@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Check, Mail, Send } from 'lucide-react';
 import {
   TICKET_CATEGORIES,
   TICKET_STATUSES,
@@ -12,10 +13,6 @@ import {
 } from '../lib/api.ts';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
-import { Label } from '../components/ui/label.tsx';
-import { Textarea } from '../components/ui/textarea.tsx';
-import { AiPanel } from '../components/ai-panel.tsx';
-import { SuggestionPanel } from '../components/suggestion-panel.tsx';
 import {
   Card,
   CardContent,
@@ -23,6 +20,12 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { NativeSelect } from '../components/ui/native-select.tsx';
+import { Skeleton } from '../components/ui/skeleton.tsx';
+import { Textarea } from '../components/ui/textarea.tsx';
+import { AiPanel } from '../components/ai-panel.tsx';
+import { SuggestionPanel } from '../components/suggestion-panel.tsx';
 
 export function TicketDetailPage() {
   const { ticketId = '' } = useParams();
@@ -141,7 +144,13 @@ export function TicketDetailPage() {
   });
 
   if (ticket.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading ticket…</p>;
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (ticket.isError) {
@@ -162,15 +171,19 @@ export function TicketDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <Link
             to="/tickets"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
+            <ArrowLeft className="size-3.5" />
             Back to tickets
           </Link>
-          <h2 className="text-2xl font-semibold tracking-tight">{data.subject}</h2>
-          <p className="text-sm text-muted-foreground">{data.studentName ?? data.studentEmail}</p>
+          <h2 className="text-2xl font-semibold tracking-tight break-words">{data.subject}</h2>
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Mail className="size-3.5" />
+            {data.studentName ?? data.studentEmail}
+          </p>
         </div>
         <Badge
           variant={
@@ -180,204 +193,225 @@ export function TicketDetailPage() {
                 ? 'success'
                 : 'secondary'
           }
+          className="px-3 py-1 text-sm"
         >
           {data.status}
         </Badge>
       </div>
 
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
           {error}
-        </p>
+        </div>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Manage</CardTitle>
-          <CardDescription>Change how this ticket is classified and who owns it.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap items-end gap-6">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="detail-status">Status</Label>
-              <select
-                id="detail-status"
-                value={data.status}
-                onChange={(event) => update.mutate({ status: event.target.value as TicketStatus })}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                {TICKET_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Conversation</CardTitle>
+              <CardDescription>
+                {data.messages.length} message{data.messages.length === 1 ? '' : 's'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {data.messages.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No messages yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {data.messages.map((message) => (
+                    <li
+                      key={message.id}
+                      className={`flex flex-col gap-1.5 rounded-lg border p-3.5 ${
+                        message.direction === 'inbound'
+                          ? 'border-border bg-muted/50'
+                          : 'border-primary/25 bg-primary/5'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span
+                          className={`font-semibold ${
+                            message.direction === 'inbound' ? '' : 'text-primary'
+                          }`}
+                        >
+                          {message.direction === 'inbound' ? 'Student' : 'Agent'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{new Date(message.createdAt).toLocaleString()}</span>
+                      </div>
+                      <p className="text-sm break-words whitespace-pre-wrap">{message.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="detail-category">Category</Label>
-              <select
-                id="detail-category"
-                value={data.assignedCategory ?? ''}
-                onChange={(event) =>
-                  update.mutate({ category: event.target.value as TicketCategory })
-                }
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                <option value="">Not set</option>
-                {TICKET_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="detail-assignee">Assigned to</Label>
-              <select
-                id="detail-assignee"
-                value={data.assignedToId ?? ''}
-                onChange={(event) =>
-                  update.mutate({
-                    assignedToId: event.target.value === '' ? null : event.target.value,
-                  })
-                }
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                <option value="">Unassigned</option>
-                {data.assignedToId ? (
-                  <option value={data.assignedToId}>{data.assignedToName ?? 'Assigned'}</option>
-                ) : null}
-              </select>
-            </div>
-
-            {update.isPending ? (
-              <span className="text-sm text-muted-foreground">Saving…</span>
-            ) : null}
-          </div>
-
-          <AiPanel
-            aiCategory={data.aiCategory}
-            aiSummary={data.aiSummary}
-            categoryStatus={data.categoryStatus}
-            summaryStatus={data.summaryStatus}
-            onReclassify={() => reclassify.mutate()}
-            reclassifying={reclassify.isPending}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Suggested reply</CardTitle>
-          <CardDescription>
-            Drafted from the knowledge base. Nothing is sent until you send it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SuggestionPanel
-            suggestions={suggestions.data?.suggestions ?? []}
-            articles={articles.data?.articles ?? []}
-            generating={generateSuggestion.isPending}
-            sending={sendSuggestion.isPending}
-            saving={saveSuggestion.isPending}
-            onGenerate={() => generateSuggestion.mutate()}
-            onSave={(suggestionId, body) => saveSuggestion.mutate({ suggestionId, body })}
-            onSend={(suggestionId, body) => sendSuggestion.mutate({ suggestionId, body })}
-            onDiscard={(suggestionId) => discardSuggestion.mutate(suggestionId)}
-            error={suggestionError}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Conversation</CardTitle>
-          <CardDescription>
-            {data.messages.length} message{data.messages.length === 1 ? '' : 's'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {data.messages.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No messages yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {data.messages.map((message) => (
-                <li
-                  key={message.id}
-                  className={`flex flex-col gap-1 rounded-lg border p-3 ${
-                    message.direction === 'inbound'
-                      ? 'border-border bg-muted/40'
-                      : 'border-primary/30 bg-primary/5'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium">
-                      {message.direction === 'inbound' ? 'Student' : 'Agent'}
-                    </span>
-                    <span>{new Date(message.createdAt).toLocaleString()}</span>
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm">{message.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Reply</CardTitle>
-          <CardDescription>
-            The reply is emailed to {data.studentEmail} and added to the conversation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (replyBody.trim().length === 0) return;
-              reply.mutate({
-                body: replyBody.trim(),
-                status: data.status === 'Resolved' ? 'Open' : undefined,
-              });
-            }}
-          >
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="reply-body">Message</Label>
-              <Textarea
-                id="reply-body"
-                value={replyBody}
-                placeholder="Write your reply…"
-                onChange={(event) => {
-                  setReplyBody(event.target.value);
-                  setReplySent(false);
+          <Card>
+            <CardHeader>
+              <CardTitle>Reply</CardTitle>
+              <CardDescription>
+                The reply is emailed to {data.studentEmail} and added to the conversation.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (replyBody.trim().length === 0) return;
+                  reply.mutate({
+                    body: replyBody.trim(),
+                    status: data.status === 'Resolved' ? 'Open' : undefined,
+                  });
                 }}
+              >
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="reply-body">Message</Label>
+                  <Textarea
+                    id="reply-body"
+                    value={replyBody}
+                    placeholder="Write your reply…"
+                    className="min-h-32"
+                    onChange={(event) => {
+                      setReplyBody(event.target.value);
+                      setReplySent(false);
+                    }}
+                  />
+                </div>
+
+                {replyError ? (
+                  <div
+                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                    role="alert"
+                  >
+                    {replyError}
+                  </div>
+                ) : null}
+
+                {replySent ? (
+                  <p
+                    className="inline-flex w-fit items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300"
+                    role="status"
+                  >
+                    <Check className="size-4" />
+                    Reply queued for sending.
+                  </p>
+                ) : null}
+
+                <div>
+                  <Button type="submit" disabled={reply.isPending || replyBody.trim().length === 0}>
+                    <Send className="size-4" />
+                    {reply.isPending ? 'Sending…' : 'Send reply'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Manage</CardTitle>
+              <CardDescription>Change how this ticket is classified and who owns it.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="detail-status">Status</Label>
+                  <NativeSelect
+                    id="detail-status"
+                    value={data.status}
+                    onChange={(event) => update.mutate({ status: event.target.value as TicketStatus })}
+                  >
+                    {TICKET_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="detail-category">Category</Label>
+                  <NativeSelect
+                    id="detail-category"
+                    value={data.assignedCategory ?? ''}
+                    onChange={(event) =>
+                      update.mutate({ category: event.target.value as TicketCategory })
+                    }
+                  >
+                    <option value="">Not set</option>
+                    {TICKET_CATEGORIES.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="detail-assignee">Assigned to</Label>
+                  <NativeSelect
+                    id="detail-assignee"
+                    value={data.assignedToId ?? ''}
+                    onChange={(event) =>
+                      update.mutate({
+                        assignedToId: event.target.value === '' ? null : event.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {data.assignedToId ? (
+                      <option value={data.assignedToId}>{data.assignedToName ?? 'Assigned'}</option>
+                    ) : null}
+                  </NativeSelect>
+                </div>
+
+                {update.isPending ? (
+                  <span className="text-xs text-muted-foreground">Saving…</span>
+                ) : null}
+              </div>
+
+              <AiPanel
+                aiCategory={data.aiCategory}
+                aiSummary={data.aiSummary}
+                categoryStatus={data.categoryStatus}
+                summaryStatus={data.summaryStatus}
+                onReclassify={() => reclassify.mutate()}
+                reclassifying={reclassify.isPending}
               />
-            </div>
+            </CardContent>
+          </Card>
 
-            {replyError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {replyError}
-              </p>
-            ) : null}
-
-            {replySent ? (
-              <p className="text-sm text-muted-foreground" role="status">
-                Reply queued for sending.
-              </p>
-            ) : null}
-
-            <div>
-              <Button type="submit" disabled={reply.isPending || replyBody.trim().length === 0}>
-                {reply.isPending ? 'Sending…' : 'Send reply'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Suggested reply</CardTitle>
+              <CardDescription>
+                Drafted from the knowledge base. Nothing is sent until you send it.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SuggestionPanel
+                suggestions={suggestions.data?.suggestions ?? []}
+                articles={articles.data?.articles ?? []}
+                generating={generateSuggestion.isPending}
+                sending={sendSuggestion.isPending}
+                saving={saveSuggestion.isPending}
+                onGenerate={() => generateSuggestion.mutate()}
+                onSave={(suggestionId, body) => saveSuggestion.mutate({ suggestionId, body })}
+                onSend={(suggestionId, body) => sendSuggestion.mutate({ suggestionId, body })}
+                onDiscard={(suggestionId) => discardSuggestion.mutate(suggestionId)}
+                error={suggestionError}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

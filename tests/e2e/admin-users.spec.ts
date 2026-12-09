@@ -1,7 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+import { adminEmail, adminPassword, apiSignIn } from './helpers.ts';
 
 test.skip(
   !adminEmail || !adminPassword,
@@ -18,16 +16,7 @@ async function signIn(page: Page, email: string, password: string) {
 }
 
 async function adminSession(request: APIRequestContext): Promise<string> {
-  const login = await request.post('/api/auth/sign-in/email', {
-    data: { email: adminEmail, password: adminPassword },
-  });
-  expect(login.status()).toBe(200);
-
-  const setCookie = login.headers()['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  const session = cookies.find((value) => value && value.includes('session_token'));
-  expect(session).toBeTruthy();
-  return session!.split(';')[0]!;
+  return apiSignIn(request);
 }
 
 async function createAgent(request: APIRequestContext, cookie: string, agentEmail: string) {

@@ -1,15 +1,47 @@
 import { useState } from 'react';
-import { Link, Outlet, useLoaderData, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLoaderData, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, LogOut, Ticket, Users } from 'lucide-react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Ticket,
+  Users,
+  X,
+} from 'lucide-react';
 import { authClient, type SessionUser } from '../lib/auth-client.ts';
+import { useMediaQuery } from '../lib/use-media-query.ts';
+import { ThemeToggle } from './theme-toggle.tsx';
+import { Avatar, AvatarFallback } from './ui/avatar.tsx';
+import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
+
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof Ticket;
+  adminOnly: boolean;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
+  { to: '/tickets', label: 'Tickets', icon: Ticket, adminOnly: false },
+  { to: '/admin/knowledge', label: 'Knowledge', icon: BookOpen, adminOnly: true },
+  { to: '/admin/users', label: 'Users', icon: Users, adminOnly: true },
+];
 
 export function AppLayout() {
   const user = useLoaderData() as SessionUser;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const isAdmin = user.role === 'admin';
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const isMobile = useMediaQuery('(max-width: 1023px)');
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -22,45 +54,107 @@ export function AppLayout() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 p-4 sm:p-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">ResolveHQ</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/tickets"
-            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent"
-          >
-            <Ticket className="size-4" />
-            Tickets
-          </Link>
-          {user.role === 'admin' ? (
-            <>
-              <Link
-                to="/admin/knowledge"
-                className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent"
-              >
-                <BookOpen className="size-4" />
-                Knowledge
-              </Link>
-              <Link
-                to="/admin/users"
-                className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent"
-              >
-                <Users className="size-4" />
-                Users
-              </Link>
-            </>
+    <div className="min-h-screen bg-muted/30">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
+          {isMobile ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </Button>
           ) : null}
-          <span className="text-sm text-muted-foreground" data-testid="current-user">
-            {user.name}
-          </span>
-          <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
-            <LogOut className="size-4" />
-            Sign out
-          </Button>
+
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <LifeBuoy className="size-4" />
+            </span>
+            <h1 className="text-lg font-semibold tracking-tight">ResolveHQ</h1>
+          </Link>
+
+          {!isMobile ? (
+            <nav className="ml-4 flex items-center gap-1">
+              {items.map((item) => (
+                <NavItemLink key={item.to} item={item} />
+              ))}
+            </nav>
+          ) : null}
+
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <div className="hidden items-center gap-2.5 sm:flex">
+              <Avatar className="size-8">
+                <AvatarFallback className="text-xs font-medium">
+                  {initials(user.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium" data-testid="current-user">
+                  {user.name}
+                </span>
+                {user.role && user.role.toLowerCase() !== user.name.trim().toLowerCase() ? (
+                  <Badge variant="secondary" className="capitalize">
+                    {user.role}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+            <ThemeToggle />
+            <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
+              <LogOut className="size-4" />
+              Sign out
+            </Button>
+          </div>
         </div>
       </header>
-      <Outlet />
+
+      {isMobile && menuOpen ? (
+        <div className="border-b border-border bg-background">
+          <nav className="mx-auto flex w-full max-w-7xl flex-col gap-1 p-3">
+            {items.map((item) => (
+              <NavItemLink key={item.to} item={item} onNavigate={() => setMenuOpen(false)} />
+            ))}
+          </nav>
+        </div>
+      ) : null}
+
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <Outlet />
+      </main>
     </div>
   );
+}
+
+function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const Icon = item.icon;
+
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+          isActive
+            ? 'bg-primary/10 text-primary'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        }`
+      }
+    >
+      <Icon className="size-4" />
+      {item.label}
+    </NavLink>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
 }

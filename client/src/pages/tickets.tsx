@@ -8,6 +8,7 @@ import {
   type ColumnDef,
   type SortingState,
 } from '@tanstack/react-table';
+import { ArrowDown, ArrowUp, ArrowUpDown, Search, TicketIcon, X } from 'lucide-react';
 import {
   TICKET_CATEGORIES,
   TICKET_STATUSES,
@@ -19,8 +20,6 @@ import {
 } from '../lib/api.ts';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
-import { Input } from '../components/ui/input.tsx';
-import { Label } from '../components/ui/label.tsx';
 import {
   Card,
   CardContent,
@@ -28,6 +27,11 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { NativeSelect } from '../components/ui/native-select.tsx';
+import { Skeleton } from '../components/ui/skeleton.tsx';
+import { PageHeader } from '../components/page-header.tsx';
 
 const PAGE_SIZE = 20;
 
@@ -93,7 +97,7 @@ export function TicketsPage() {
         cell: ({ row }) => (
           <Link
             to={`/tickets/${row.original.id}`}
-            className="font-medium underline-offset-4 hover:underline"
+            className="font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
           >
             {row.original.subject}
           </Link>
@@ -137,7 +141,7 @@ export function TicketsPage() {
         accessorKey: 'createdAt',
         header: 'Created',
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm whitespace-nowrap text-muted-foreground">
             {formatDate(row.original.createdAt)}
           </span>
         ),
@@ -173,15 +177,13 @@ export function TicketsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Tickets</h2>
-        <p className="text-sm text-muted-foreground">
-          Every support request from students, newest first.
-        </p>
-      </div>
+      <PageHeader
+        title="Tickets"
+        description="Every support request from students, newest first."
+      />
 
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-4">
           <CardTitle>Filters</CardTitle>
           <CardDescription>
             Filtering and sorting run on the server, so results span every page.
@@ -189,22 +191,25 @@ export function TicketsPage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
-            <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-xs">
               <Label htmlFor="filter-search">Search</Label>
-              <Input
-                id="filter-search"
-                value={search}
-                placeholder="Subject, name or email"
-                onChange={(event) => {
-                  applyFilters({ status, category, search: event.target.value });
-                }}
-                className="w-full sm:w-64"
-              />
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="filter-search"
+                  value={search}
+                  placeholder="Subject, name or email"
+                  onChange={(event) => {
+                    applyFilters({ status, category, search: event.target.value });
+                  }}
+                  className="w-full pl-8"
+                />
+              </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-[10rem] flex-col gap-2">
               <Label htmlFor="filter-status">Status</Label>
-              <select
+              <NativeSelect
                 id="filter-status"
                 value={status}
                 onChange={(event) => {
@@ -214,7 +219,6 @@ export function TicketsPage() {
                     search,
                   });
                 }}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All statuses</option>
                 {TICKET_STATUSES.map((option) => (
@@ -222,12 +226,12 @@ export function TicketsPage() {
                     {option}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-[12rem] flex-col gap-2">
               <Label htmlFor="filter-category">Category</Label>
-              <select
+              <NativeSelect
                 id="filter-category"
                 value={category}
                 onChange={(event) => {
@@ -237,7 +241,6 @@ export function TicketsPage() {
                     search,
                   });
                 }}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
                 <option value="">All categories</option>
                 {TICKET_CATEGORIES.map((option) => (
@@ -245,16 +248,17 @@ export function TicketsPage() {
                     {option}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             {hasFilters ? (
               <Button
-                variant="outline"
+                variant="ghost"
                 onClick={() => {
                   applyFilters({ status: '', category: '', search: '' });
                 }}
               >
+                <X className="size-4" />
                 Clear
               </Button>
             ) : null}
@@ -263,30 +267,48 @@ export function TicketsPage() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>All tickets</CardTitle>
-          <CardDescription>
-            {tickets.isPending ? 'Loading…' : `${total} ticket${total === 1 ? '' : 's'}`}
-          </CardDescription>
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>All tickets</CardTitle>
+            <span className="text-sm text-muted-foreground">
+              {tickets.isPending ? 'Loading…' : `${total} ticket${total === 1 ? '' : 's'}`}
+            </span>
+          </div>
         </CardHeader>
         <CardContent>
           {tickets.isError ? (
-            <p className="text-sm text-destructive" role="alert">
+            <div
+              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
               Could not load tickets.
-            </p>
+            </div>
+          ) : null}
+
+          {tickets.isPending ? (
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2, 3, 4].map((key) => (
+                <Skeleton key={key} className="h-12 w-full rounded-lg" />
+              ))}
+            </div>
           ) : null}
 
           {!tickets.isPending && !tickets.isError && rows.length === 0 ? (
             <div
-              className="flex flex-col items-center gap-2 py-12 text-center"
+              className="flex flex-col items-center gap-3 py-16 text-center"
               data-testid="no-results"
             >
-              <p className="font-medium">No tickets found</p>
-              <p className="text-sm text-muted-foreground">
-                {hasFilters
-                  ? 'No tickets match the current filters. Try clearing them.'
-                  : 'No tickets have been created yet.'}
-              </p>
+              <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+                <TicketIcon className="size-6 text-muted-foreground" />
+              </span>
+              <div className="flex flex-col gap-1">
+                <p className="font-medium">No tickets found</p>
+                <p className="text-sm text-muted-foreground">
+                  {hasFilters
+                    ? 'No tickets match the current filters. Try clearing them.'
+                    : 'No tickets have been created yet.'}
+                </p>
+              </div>
               {hasFilters ? (
                 <Button
                   variant="outline"
@@ -308,16 +330,24 @@ export function TicketsPage() {
                   {table.getHeaderGroups().map((headerGroup) => (
                     <tr key={headerGroup.id} className="border-b border-border">
                       {headerGroup.headers.map((header) => (
-                        <th key={header.id} className="py-3 pr-4 font-medium">
+                        <th
+                          key={header.id}
+                          className="py-2.5 pr-4 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
                           {header.isPlaceholder ? null : (
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 hover:text-foreground"
+                              className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
                               onClick={header.column.getToggleSortingHandler()}
                             >
                               {flexRender(header.column.columnDef.header, header.getContext())}
-                              {header.column.getIsSorted() === 'asc' ? '↑' : null}
-                              {header.column.getIsSorted() === 'desc' ? '↓' : null}
+                              {header.column.getIsSorted() === 'asc' ? (
+                                <ArrowUp className="size-3.5" />
+                              ) : header.column.getIsSorted() === 'desc' ? (
+                                <ArrowDown className="size-3.5" />
+                              ) : (
+                                <ArrowUpDown className="size-3.5 opacity-40" />
+                              )}
                             </button>
                           )}
                         </th>
@@ -327,7 +357,10 @@ export function TicketsPage() {
                 </thead>
                 <tbody>
                   {table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="border-b border-border last:border-0">
+                    <tr
+                      key={row.id}
+                      className="border-b border-border transition-colors last:border-0 hover:bg-accent/50"
+                    >
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="py-3 pr-4">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -341,7 +374,7 @@ export function TicketsPage() {
           ) : null}
 
           {pageCount > 1 ? (
-            <div className="flex items-center justify-between pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <span className="text-sm text-muted-foreground">
                 Page {page + 1} of {pageCount}
               </span>
