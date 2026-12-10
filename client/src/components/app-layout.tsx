@@ -103,7 +103,7 @@ export function AppLayout() {
               </div>
             </div>
             <ThemeToggle />
-            <Button variant="outline" size="sm" onClick={handleSignOut} disabled={signingOut}>
+            <Button variant="outline" onClick={handleSignOut} disabled={signingOut}>
               <LogOut className="size-4" />
               Sign out
             </Button>
