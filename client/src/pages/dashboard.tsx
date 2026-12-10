@@ -1,23 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Activity,
-  ArrowUpRight,
-  Clock,
-  Database,
-  Inbox,
-  MessageSquare,
-  Server,
-  Sparkles,
-} from 'lucide-react';
-import {
-  api,
-  dashboardApi,
-  type HealthResponse,
-  type TicketCategory,
-  type TicketStatus,
-} from '../lib/api.ts';
+import { ArrowUpRight, Clock, Inbox, MessageSquare, Sparkles } from 'lucide-react';
+import { dashboardApi, type TicketCategory, type TicketStatus } from '../lib/api.ts';
 import { Badge } from '../components/ui/badge.tsx';
 import {
   Card,
@@ -37,12 +22,6 @@ const RANGES = [
 
 export function DashboardPage() {
   const [days, setDays] = useState(30);
-
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: api.health,
-    refetchInterval: 15_000,
-  });
 
   const stats = useQuery({
     queryKey: ['dashboard', days],
@@ -229,48 +208,6 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </section>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Service status</CardTitle>
-          <CardDescription>The API the app is talking to.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <section className="grid gap-4 sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Activity className="size-3.5" />
-                Status
-              </span>
-              {health.isPending ? (
-                <Skeleton className="h-5 w-20" />
-              ) : health.isError ? (
-                <span className="text-sm font-medium text-destructive">Unreachable</span>
-              ) : (
-                <StatusBadge health={health.data} />
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Database className="size-3.5" />
-                Database
-              </span>
-              <span className="text-sm font-medium">{health.data?.database ?? '—'}</span>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Server className="size-3.5" />
-                Uptime
-              </span>
-              <span className="text-sm font-medium">
-                {health.data ? `${Math.floor(health.data.uptimeSeconds / 60)} min` : '—'}
-              </span>
-            </div>
-          </section>
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -333,10 +270,4 @@ function formatHours(value: number | null | undefined): string {
 function percentage(part: number | undefined, whole: number | undefined): string {
   if (!whole) return '—';
   return `${Math.round(((part ?? 0) / whole) * 100)}%`;
-}
-
-function StatusBadge({ health }: { health: HealthResponse | undefined }) {
-  if (!health) return <span>Unknown</span>;
-
-  return <Badge variant={health.status === 'ok' ? 'success' : 'warning'}>{health.status}</Badge>;
 }

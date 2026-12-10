@@ -28,7 +28,7 @@ test('the admin signs in, stays signed in across a reload, and signs out', async
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'ResolveHQ' })).toBeVisible();
   await expect(page.getByTestId('current-user')).not.toBeEmpty();
-  await expect(page.getByText('ok', { exact: true }).first()).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({
     timeout: 10_000,
   });
 
