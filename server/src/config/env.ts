@@ -21,8 +21,8 @@ const envSchema = z.object({
   SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
 
   POSTMARK_SERVER_TOKEN: z.string().optional(),
-  POSTMARK_INBOUND_USERNAME: z.string().optional(),
-  POSTMARK_INBOUND_PASSWORD: z.string().optional(),
+  POSTMARK_INBOUND_USERNAME: z.string().min(1).optional(),
+  POSTMARK_INBOUND_PASSWORD: z.string().min(1).optional(),
   POSTMARK_FROM_EMAIL: z.email().optional(),
   POSTMARK_REPLY_TO: z.email().optional(),
   POSTMARK_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
@@ -43,6 +43,21 @@ const envSchema = z.object({
   CLIENT_DIST_PATH: z.string().optional(),
 
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+}).superRefine((values, ctx) => {
+  if (values.NODE_ENV !== 'production') return;
+
+  const inboundConfigured = Boolean(
+    values.POSTMARK_INBOUND_USERNAME && values.POSTMARK_INBOUND_PASSWORD,
+  );
+
+  if (!inboundConfigured) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['POSTMARK_INBOUND_USERNAME'],
+      message:
+        'POSTMARK_INBOUND_USERNAME and POSTMARK_INBOUND_PASSWORD are required in production',
+    });
+  }
 });
 
 type Env = z.infer<typeof envSchema>;

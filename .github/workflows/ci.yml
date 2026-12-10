@@ -180,6 +180,8 @@ jobs:
             -e BETTER_AUTH_SECRET=ci-secret-value-that-is-at-least-32-characters-long \
             -e BETTER_AUTH_URL=http://localhost:3000 \
             -e CORS_ORIGIN=http://localhost:3000 \
+            -e POSTMARK_INBOUND_USERNAME=ci-inbound \
+            -e POSTMARK_INBOUND_PASSWORD=ci-inbound-password \
             -w /app/server \
             resolvehq:ci \
             sh -c "./node_modules/.bin/prisma migrate deploy &&
@@ -192,6 +194,8 @@ jobs:
             -e BETTER_AUTH_SECRET=ci-secret-value-that-is-at-least-32-characters-long \
             -e BETTER_AUTH_URL=http://localhost:3000 \
             -e CORS_ORIGIN=http://localhost:3000 \
+            -e POSTMARK_INBOUND_USERNAME=ci-inbound \
+            -e POSTMARK_INBOUND_PASSWORD=ci-inbound-password \
             -e CLIENT_DIST_PATH=/app/client/dist \
             resolvehq:ci
 

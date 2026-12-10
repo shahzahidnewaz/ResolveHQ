@@ -70,6 +70,10 @@ bun -e "const b = new Uint8Array(24); crypto.getRandomValues(b); console.log(Buf
 Put both in `server/.env`. **The same values go in the webhook URL** — that is how the
 credentials reach the server.
 
+Both values are required in production. If either is missing or blank, the server refuses to
+start, and in any other environment the webhook answers every request with `503` rather than
+accepting it. The endpoint never accepts a request without a configured credential.
+
 ## 4. Create the inbound stream
 
 1. In Postmark, open **Inbound** and create a new inbound stream.

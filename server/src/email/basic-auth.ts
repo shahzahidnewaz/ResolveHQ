@@ -39,6 +39,17 @@ function parseBasicAuth(header: string | undefined): {
 }
 
 export function createBasicAuthGuard(username: string, password: string): RequestHandler {
+  if (!username || !password) {
+    return (_req, res) => {
+      res.status(503).json({
+        error: {
+          code: 'webhook_not_configured',
+          message: 'The inbound webhook is not configured',
+        },
+      });
+    };
+  }
+
   return (req, res, next) => {
     const credentials = parseBasicAuth(req.headers.authorization);
 

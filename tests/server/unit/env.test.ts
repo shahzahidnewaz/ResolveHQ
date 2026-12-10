@@ -41,4 +41,50 @@ describe('loadEnv', () => {
       }),
     ).toThrow(/32 characters/);
   });
+
+  it('rejects a blank inbound username', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgres://localhost:5432/db',
+        BETTER_AUTH_SECRET: 'x'.repeat(32),
+        POSTMARK_INBOUND_USERNAME: '',
+        POSTMARK_INBOUND_PASSWORD: 'password',
+      }),
+    ).toThrow(/POSTMARK_INBOUND_USERNAME/);
+  });
+
+  it('rejects a blank inbound password', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgres://localhost:5432/db',
+        BETTER_AUTH_SECRET: 'x'.repeat(32),
+        POSTMARK_INBOUND_USERNAME: 'user',
+        POSTMARK_INBOUND_PASSWORD: '',
+      }),
+    ).toThrow(/POSTMARK_INBOUND_PASSWORD/);
+  });
+
+  it('requires the inbound credentials in production', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgres://localhost:5432/db',
+        BETTER_AUTH_SECRET: 'x'.repeat(32),
+      }),
+    ).toThrow(/required in production/);
+  });
+
+  it('accepts a production config with the inbound credentials set', () => {
+    const env = loadEnv({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://localhost:5432/db',
+      BETTER_AUTH_SECRET: 'x'.repeat(32),
+      POSTMARK_INBOUND_USERNAME: 'user',
+      POSTMARK_INBOUND_PASSWORD: 'password',
+    });
+
+    expect(env.POSTMARK_INBOUND_USERNAME).toBe('user');
+  });
 });
