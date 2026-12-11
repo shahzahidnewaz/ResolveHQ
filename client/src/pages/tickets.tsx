@@ -32,6 +32,8 @@ import { Label } from '../components/ui/label.tsx';
 import { NativeSelect } from '../components/ui/native-select.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import { PageHeader } from '../components/page-header.tsx';
+import { ErrorAlert } from '../components/error-alert.tsx';
+import { userMessage } from '../lib/errors.ts';
 
 const PAGE_SIZE = 20;
 
@@ -271,18 +273,21 @@ export function TicketsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>All tickets</CardTitle>
             <span className="text-sm text-muted-foreground">
-              {tickets.isPending ? 'Loading…' : `${total} ticket${total === 1 ? '' : 's'}`}
+              {tickets.isPending
+                ? 'Loading…'
+                : tickets.data
+                  ? `${total} ticket${total === 1 ? '' : 's'}`
+                  : null}
             </span>
           </div>
         </CardHeader>
         <CardContent>
           {tickets.isError ? (
-            <div
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-              role="alert"
-            >
-              Could not load tickets.
-            </div>
+            <ErrorAlert
+              message={`Could not load tickets. ${userMessage(tickets.error, '')}`}
+              onRetry={() => void tickets.refetch()}
+              retrying={tickets.isFetching}
+            />
           ) : null}
 
           {tickets.isPending ? (

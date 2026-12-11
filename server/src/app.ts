@@ -11,6 +11,7 @@ import { ticketsRouter } from './http/routes/tickets.ts';
 import { inboundWebhookRouter } from './http/routes/webhooks/inbound.ts';
 import { errorHandler, notFoundHandler } from './http/middleware/error-handler.ts';
 import { serveClient } from './http/middleware/serve-client.ts';
+import { requestId } from './http/middleware/request-id.ts';
 import { logger } from './config/logger.ts';
 import { allowedOrigins } from './config/origins.ts';
 import { env } from './config/env.ts';
@@ -25,6 +26,7 @@ export function createApp() {
     app.set('trust proxy', 1);
   }
 
+  app.use(requestId);
   app.use(securityHeaders());
 
   app.use(

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouteLoaderData } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Search, UserPlus, Users as UsersIcon } from 'lucide-react';
-import { adminApi, ApiError, type ManagedUser } from '../lib/api.ts';
+import { adminApi, type ManagedUser } from '../lib/api.ts';
 import type { SessionUser } from '../lib/auth-client.ts';
 import { Button } from '../components/ui/button.tsx';
 import {
@@ -17,6 +17,8 @@ import { Label } from '../components/ui/label.tsx';
 import { NativeSelect } from '../components/ui/native-select.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import { PageHeader } from '../components/page-header.tsx';
+import { ErrorAlert } from '../components/error-alert.tsx';
+import { userMessage } from '../lib/errors.ts';
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
@@ -44,7 +46,8 @@ export function AdminUsersPage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not create the user.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not create the user.'));
     },
   });
 
@@ -60,7 +63,8 @@ export function AdminUsersPage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not update the user.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not update the user.'));
     },
   });
 
@@ -73,7 +77,8 @@ export function AdminUsersPage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not update the user.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not update the user.'));
     },
   });
 
@@ -102,14 +107,7 @@ export function AdminUsersPage() {
           {notice}
         </div>
       ) : null}
-      {error ? (
-        <div
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
-          {error}
-        </div>
-      ) : null}
+      {error ? <ErrorAlert message={error} /> : null}
 
       {creating ? (
         <CreateUserForm
@@ -124,7 +122,7 @@ export function AdminUsersPage() {
             <div className="flex flex-col gap-1">
               <CardTitle>Team</CardTitle>
               <CardDescription>
-                {users.data ? `${users.data.total} account(s)` : 'Loading…'}
+                {users.data ? `${users.data.total} account(s)` : users.isError ? null : 'Loading…'}
               </CardDescription>
             </div>
             <div className="relative w-full sm:w-64">
@@ -148,12 +146,11 @@ export function AdminUsersPage() {
             </div>
           ) : null}
           {users.isError ? (
-            <div
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-              role="alert"
-            >
-              Could not load users.
-            </div>
+            <ErrorAlert
+              message={`Could not load users. ${userMessage(users.error, '')}`}
+              onRetry={() => void users.refetch()}
+              retrying={users.isFetching}
+            />
           ) : null}
           {users.data && users.data.users.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
@@ -288,9 +285,7 @@ function UserRow({
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex items-center gap-2 font-medium">
           {user.name}
-          {isSelf ? (
-            <span className="text-xs font-normal text-muted-foreground">(you)</span>
-          ) : null}
+          {isSelf ? <span className="text-xs font-normal text-muted-foreground">(you)</span> : null}
         </span>
         <span className="truncate text-sm text-muted-foreground">{user.email}</span>
         {user.banned ? (

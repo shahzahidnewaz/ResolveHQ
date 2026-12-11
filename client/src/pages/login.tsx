@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { AlertCircle, LifeBuoy, Loader2, Lock, Mail } from 'lucide-react';
 import { authClient } from '../lib/auth-client.ts';
+import { NETWORK_MESSAGE } from '../lib/errors.ts';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
@@ -16,11 +17,19 @@ import { Label } from '../components/ui/label.tsx';
 function signInErrorMessage(status: number | undefined): string {
   if (status === 401) return 'Invalid email or password.';
   if (status === 403) return 'This account has been deactivated.';
+  if (status === 429) return 'Too many sign-in attempts. Wait a moment and try again.';
+  if (status !== undefined && status >= 500) {
+    return 'The server is temporarily unavailable. Please try again shortly.';
+  }
   return 'Sign-in failed. Please try again.';
 }
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const sessionExpired = Boolean(
+    (location.state as { sessionExpired?: boolean } | null)?.sessionExpired,
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +48,7 @@ export function LoginPage() {
       }
       await navigate('/', { replace: true });
     } catch {
-      setError(signInErrorMessage(undefined));
+      setError(NETWORK_MESSAGE);
     } finally {
       setPending(false);
     }
@@ -84,6 +93,14 @@ export function LoginPage() {
               <CardDescription>Use the account your administrator created for you.</CardDescription>
             </CardHeader>
             <CardContent>
+              {sessionExpired ? (
+                <p
+                  className="mb-4 rounded-lg border border-border bg-muted px-3 py-2.5 text-sm"
+                  role="status"
+                >
+                  Your session has ended. Sign in again to continue.
+                </p>
+              ) : null}
               <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="email">Email</Label>
@@ -129,7 +146,11 @@ export function LoginPage() {
                   </div>
                 ) : null}
 
-                <Button type="submit" className="h-10 w-full" disabled={pending || !email || !password}>
+                <Button
+                  type="submit"
+                  className="h-10 w-full"
+                  disabled={pending || !email || !password}
+                >
                   {pending ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />

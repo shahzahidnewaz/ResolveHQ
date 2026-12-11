@@ -1,19 +1,11 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLoaderData, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpen,
-  LayoutDashboard,
-  LifeBuoy,
-  LogOut,
-  Menu,
-  Ticket,
-  Users,
-  X,
-} from 'lucide-react';
+import { BookOpen, LayoutDashboard, LifeBuoy, LogOut, Menu, Ticket, Users, X } from 'lucide-react';
 import { authClient, type SessionUser } from '../lib/auth-client.ts';
 import { useMediaQuery } from '../lib/use-media-query.ts';
 import { ThemeToggle } from './theme-toggle.tsx';
+import { ErrorAlert } from './error-alert.tsx';
 import { Avatar, AvatarFallback } from './ui/avatar.tsx';
 import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
@@ -38,6 +30,7 @@ export function AppLayout() {
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   const isAdmin = user.role === 'admin';
   const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
@@ -45,12 +38,18 @@ export function AppLayout() {
 
   async function handleSignOut() {
     setSigningOut(true);
+    setSignOutFailed(false);
     try {
-      await authClient.signOut();
-    } finally {
-      queryClient.clear();
-      await navigate('/login', { replace: true });
+      const { error } = await authClient.signOut();
+      if (error) throw error;
+    } catch {
+      // The session is still alive on the server, so don't pretend it ended.
+      setSignOutFailed(true);
+      setSigningOut(false);
+      return;
     }
+    queryClient.clear();
+    await navigate('/login', { replace: true });
   }
 
   return (
@@ -122,6 +121,11 @@ export function AppLayout() {
       ) : null}
 
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        {signOutFailed ? (
+          <div className="mb-6">
+            <ErrorAlert message="Could not sign you out. You are still signed in." />
+          </div>
+        ) : null}
         <Outlet />
       </main>
     </div>

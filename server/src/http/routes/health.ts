@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../../db/prisma.ts';
+import { logger } from '../../config/logger.ts';
+import { describeError } from '../../config/describe-error.ts';
 
 export const healthRouter: Router = Router();
 
@@ -9,8 +11,9 @@ healthRouter.get('/', async (_req, res) => {
   let database: 'up' | 'down' = 'up';
   try {
     await prisma.$queryRaw`SELECT 1`;
-  } catch {
+  } catch (error) {
     database = 'down';
+    logger.error('the health check could not reach the database', describeError(error));
   }
 
   const durationMs = Math.round(performance.now() - startedAt);

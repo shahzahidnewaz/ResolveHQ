@@ -4,11 +4,10 @@ import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
 import { Label } from './ui/label.tsx';
 import { Textarea } from './ui/textarea.tsx';
-import type { KnowledgeArticle, ReplySuggestion } from '../lib/api.ts';
+import type { ReplySuggestion } from '../lib/api.ts';
 
 type SuggestionPanelProps = {
   suggestions: ReplySuggestion[];
-  articles: KnowledgeArticle[];
   generating: boolean;
   sending: boolean;
   saving: boolean;
@@ -21,7 +20,6 @@ type SuggestionPanelProps = {
 
 export function SuggestionPanel({
   suggestions,
-  articles,
   generating,
   sending,
   saving,
@@ -38,11 +36,7 @@ export function SuggestionPanel({
     setDraft(latest ? latest.body : '');
   }, [latest?.id, latest?.body]);
 
-  const citedTitles = latest
-    ? latest.citedArticleIds
-        .map((id) => articles.find((article) => article.id === id)?.title)
-        .filter((title): title is string => typeof title === 'string')
-    : [];
+  const cited = latest?.citedArticles ?? [];
 
   const locked = latest?.status === 'sent' || latest?.status === 'discarded';
   const changed = Boolean(latest) && draft.trim() !== latest?.body.trim();
@@ -115,17 +109,20 @@ export function SuggestionPanel({
             readOnly={locked}
           />
 
-          {citedTitles.length > 0 ? (
+          {cited.length > 0 ? (
             <div className="flex flex-col gap-2">
               <Label className="flex items-center gap-1.5">
                 <BookOpen className="size-3.5" />
                 Cited articles
               </Label>
               <ul className="flex flex-col gap-1" data-testid="cited-articles">
-                {citedTitles.map((title) => (
-                  <li key={title} className="flex items-center gap-2 text-sm text-muted-foreground">
+                {cited.map((article) => (
+                  <li
+                    key={article.id}
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                  >
                     <Sparkles className="size-3 shrink-0" />
-                    {title}
+                    {article.title}
                   </li>
                 ))}
               </ul>

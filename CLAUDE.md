@@ -67,7 +67,11 @@ Postgres: `bun run db:up` (Docker), or `bun run postgres:start` inside `server/`
 - Relative imports include the `.ts` / `.tsx` extension.
 - Read configuration through `env` in `server/src/config/env.ts`. Add new variables to that schema and to `server/.env.example`.
 - Log through `logger` in `server/src/config/logger.ts`, not `console`, in server application code.
-- Throw `AppError` (`server/src/http/errors.ts`) for expected failures. Errors are returned as `{ error: { code, message } }`.
+- Throw `AppError` (`server/src/http/errors.ts`) for expected failures. Errors are returned as `{ error: { code, message, requestId } }`.
+- Log a caught error with `describeError` from `server/src/config/describe-error.ts`. It drops Prisma messages, which quote query data.
+- In the client, call the API through `client/src/lib/api.ts` so failures arrive as `ApiError`. Show them with `userMessage` and `ErrorAlert`, and give a failed query a retry.
+- An unreachable or failing server must never be treated as signed out. Only a 401 or an empty session is.
+- Queries retry network and 5xx errors only. Mutations are never retried automatically.
 - Express 5: async errors reach the error handler without a wrapper, and wildcards are written `*splat`.
 - The Better Auth handler must stay registered before `express.json()`.
 - The Prisma client is generated into `server/src/generated/`. Don't edit or commit it. The datasource URL is in `server/prisma.config.ts`.

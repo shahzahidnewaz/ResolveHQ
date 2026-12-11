@@ -1,4 +1,4 @@
-import type { PgBoss } from 'pg-boss';
+import type { JobWithMetadata, PgBoss } from 'pg-boss';
 import { prisma } from '../db/prisma.ts';
 import { logger } from '../config/logger.ts';
 import { AiStatus } from '../generated/prisma/enums.ts';
@@ -10,6 +10,7 @@ import {
   ClassificationSchema,
 } from '../ai/classify-prompt.ts';
 import { completeWithClaude, type ClassificationRunner } from '../ai/claude.ts';
+import { describeError } from '../config/describe-error.ts';
 
 type ClassifyTicketJob = {
   ticketId: string;
@@ -80,21 +81,10 @@ export async function classifyTicket(
       throw new Error(result.message);
     }
 
-    await prisma.ticket.update({
-      where: { id: ticketId },
-      data: { categoryStatus: AiStatus.failed },
-    });
-
-    await prisma.ticketEvent.create({
-      data: {
-        ticketId,
-        type: 'classification.failed',
-        metadata: {
-          kind: result.kind,
-          message: result.message,
-          model: result.model ?? null,
-        },
-      },
+    await markClassificationFailed(ticketId, {
+      kind: result.kind,
+      message: result.message,
+      model: result.model ?? null,
     });
 
     logger.error('the ticket could not be classified', {
@@ -149,6 +139,23 @@ export async function classifyTicket(
   });
 }
 
+async function markClassificationFailed(
+  ticketId: string,
+  metadata: { kind: string; message: string; model: string | null },
+): Promise<void> {
+  // updateMany does not throw when the ticket has been deleted in the meantime.
+  const { count } = await prisma.ticket.updateMany({
+    where: { id: ticketId },
+    data: { categoryStatus: AiStatus.failed, summaryStatus: AiStatus.failed },
+  });
+
+  if (count === 0) return;
+
+  await prisma.ticketEvent.create({
+    data: { ticketId, type: 'classification.failed', metadata },
+  });
+}
+
 const defaultRunner: ClassificationRunner = async (prompt) =>
   completeWithClaude({
     system: CLASSIFICATION_SYSTEM_PROMPT,
@@ -161,23 +168,40 @@ export function registerClassifyWorker(
   runner: ClassificationRunner = defaultRunner,
   queue: string = JOB_QUEUES.classifyTicket,
 ): void {
-  void boss.work<ClassifyTicketJob>(queue, { batchSize: 5, perJobResults: true }, async (jobs) => {
-    return Promise.all(
-      jobs.map(async (job) => {
-        try {
-          await classifyTicket(job.data.ticketId, runner);
-          return { id: job.id, status: 'completed' as const };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+  void boss.work(
+    queue,
+    { batchSize: 5, perJobResults: true, includeMetadata: true },
+    async (jobs: JobWithMetadata<ClassifyTicketJob>[]) => {
+      return Promise.all(
+        jobs.map(async (job) => {
+          const { ticketId } = job.data;
 
-          logger.error('the classification job failed', {
-            ticketId: job.data.ticketId,
-            error: message,
-          });
+          try {
+            await classifyTicket(ticketId, runner);
+            return { id: job.id, status: 'completed' as const };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
 
-          return { id: job.id, status: 'failed' as const, output: message };
-        }
-      }),
-    );
-  });
+            logger.error('the classification job failed', { ticketId, ...describeError(error) });
+
+            // No retry is left, so the ticket would otherwise show "pending" for ever.
+            if (job.retryCount >= job.retryLimit) {
+              await markClassificationFailed(ticketId, {
+                kind: 'retries_exhausted',
+                message: 'The classification failed on every attempt',
+                model: null,
+              }).catch((markError: unknown) => {
+                logger.error('the ticket could not be marked as failed', {
+                  ticketId,
+                  ...describeError(markError),
+                });
+              });
+            }
+
+            return { id: job.id, status: 'failed' as const, output: message };
+          }
+        }),
+      );
+    },
+  );
 }

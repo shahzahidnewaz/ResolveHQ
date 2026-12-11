@@ -348,6 +348,35 @@ describe('classifyTicket', () => {
 });
 
 describe('the classify worker', () => {
+  it('marks the ticket failed once no retry is left', async () => {
+    const queue = await makeQueue();
+
+    registerClassifyWorker(boss, async () => failure('rate_limited', true), queue);
+
+    const ticket = await createTicket();
+
+    await boss.send(queue, { ticketId: ticket.id }, { retryLimit: 1, retryDelay: 1 });
+
+    const deadline = Date.now() + 15_000;
+
+    while (Date.now() < deadline) {
+      const stored = await prisma.ticket.findUniqueOrThrow({
+        where: { id: ticket.id },
+        include: { events: true },
+      });
+
+      if (stored.categoryStatus === 'failed') {
+        expect(stored.summaryStatus).toBe('failed');
+        expect(stored.events.map((event) => event.type)).toContain('classification.failed');
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    throw new Error('timed out waiting for the ticket to be marked failed');
+  });
+
   it('classifies a queued ticket', async () => {
     const queue = await makeQueue();
 

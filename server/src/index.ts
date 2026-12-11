@@ -3,13 +3,12 @@ import { env } from './config/env.ts';
 import { logger } from './config/logger.ts';
 import { prisma } from './db/prisma.ts';
 import { startBoss, stopBoss } from './jobs/boss.ts';
+import { describeError } from './config/describe-error.ts';
 
 try {
   await startBoss();
 } catch (error) {
-  logger.error('pg-boss failed to start', {
-    error: error instanceof Error ? error.message : String(error),
-  });
+  logger.error('pg-boss failed to start', describeError(error));
   process.exit(1);
 }
 const app = createApp();
@@ -27,16 +26,38 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-async function shutdown(signal: string) {
-  logger.info('shutting down', { signal });
+let shuttingDown = false;
+
+function shutdown(reason: string, exitCode = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  logger.info('shutting down', { reason });
   server.close(async () => {
-    await stopBoss();
-    await prisma.$disconnect();
-    process.exit(0);
+    try {
+      await stopBoss();
+      await prisma.$disconnect();
+      process.exit(exitCode);
+    } catch (error) {
+      logger.error('shutdown did not complete cleanly', describeError(error));
+      process.exit(1);
+    }
   });
 
   setTimeout(() => process.exit(1), 40_000).unref();
 }
 
-process.on('SIGINT', () => void shutdown('SIGINT'));
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+// After either of these the process state cannot be trusted, so finish the
+// requests in flight and exit for the supervisor to restart it.
+process.on('uncaughtException', (error) => {
+  logger.error('uncaught exception', describeError(error));
+  shutdown('uncaughtException', 1);
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('unhandled promise rejection', describeError(reason));
+  shutdown('unhandledRejection', 1);
+});

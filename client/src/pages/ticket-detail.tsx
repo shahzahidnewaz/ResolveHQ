@@ -5,7 +5,6 @@ import { ArrowLeft, Check, Mail, Send } from 'lucide-react';
 import {
   TICKET_CATEGORIES,
   TICKET_STATUSES,
-  knowledgeApi,
   suggestionsApi,
   ticketsApi,
   type TicketCategory,
@@ -26,6 +25,8 @@ import { Skeleton } from '../components/ui/skeleton.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
 import { AiPanel } from '../components/ai-panel.tsx';
 import { SuggestionPanel } from '../components/suggestion-panel.tsx';
+import { ErrorAlert } from '../components/error-alert.tsx';
+import { ApiError, userMessage } from '../lib/errors.ts';
 
 export function TicketDetailPage() {
   const { ticketId = '' } = useParams();
@@ -47,11 +48,6 @@ export function TicketDetailPage() {
     enabled: ticketId !== '',
   });
 
-  const articles = useQuery({
-    queryKey: ['knowledge', 'articles'],
-    queryFn: () => knowledgeApi.list({ limit: 100 }),
-  });
-
   const update = useMutation({
     mutationFn: (body: {
       status?: TicketStatus;
@@ -64,7 +60,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['tickets'] });
     },
     onError: (cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not update the ticket.');
+      setError(userMessage(cause, 'Could not update the ticket.'));
     },
   });
 
@@ -79,7 +75,7 @@ export function TicketDetailPage() {
     },
     onError: (cause) => {
       setReplySent(false);
-      setReplyError(cause instanceof Error ? cause.message : 'Could not send the reply.');
+      setReplyError(userMessage(cause, 'Could not send the reply.'));
     },
   });
 
@@ -90,7 +86,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
     },
     onError: (cause) => {
-      setError(cause instanceof Error ? cause.message : 'Could not start the reclassification.');
+      setError(userMessage(cause, 'Could not start the reclassification.'));
     },
   });
 
@@ -103,7 +99,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
     },
     onError: (cause) => {
-      setSuggestionError(cause instanceof Error ? cause.message : 'Could not draft a reply.');
+      setSuggestionError(userMessage(cause, 'Could not draft a reply.'));
     },
   });
 
@@ -116,7 +112,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
     },
     onError: (cause) => {
-      setSuggestionError(cause instanceof Error ? cause.message : 'Could not send the reply.');
+      setSuggestionError(userMessage(cause, 'Could not send the reply.'));
     },
   });
 
@@ -128,7 +124,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
     },
     onError: (cause) => {
-      setSuggestionError(cause instanceof Error ? cause.message : 'Could not save the draft.');
+      setSuggestionError(userMessage(cause, 'Could not save the draft.'));
     },
   });
 
@@ -139,7 +135,7 @@ export function TicketDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['suggestions', ticketId] });
     },
     onError: (cause) => {
-      setSuggestionError(cause instanceof Error ? cause.message : 'Could not discard the draft.');
+      setSuggestionError(userMessage(cause, 'Could not discard the draft.'));
     },
   });
 
@@ -153,12 +149,21 @@ export function TicketDetailPage() {
     );
   }
 
-  if (ticket.isError) {
+  // A failed background refresh keeps the loaded ticket, and any half-written reply, on screen.
+  if (!ticket.data) {
+    const missing = ticket.error instanceof ApiError && ticket.error.status === 404;
+
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-destructive" role="alert">
-          Could not load this ticket.
-        </p>
+        <ErrorAlert
+          message={
+            missing
+              ? 'This ticket does not exist.'
+              : `Could not load this ticket. ${userMessage(ticket.error, '')}`
+          }
+          onRetry={missing ? undefined : () => void ticket.refetch()}
+          retrying={ticket.isFetching}
+        />
         <Link to="/tickets" className="text-sm underline-offset-4 hover:underline">
           Back to tickets
         </Link>
@@ -199,14 +204,15 @@ export function TicketDetailPage() {
         </Badge>
       </div>
 
-      {error ? (
-        <div
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
-          {error}
-        </div>
+      {ticket.isError ? (
+        <ErrorAlert
+          message={`Could not refresh this ticket. ${userMessage(ticket.error, '')}`}
+          onRetry={() => void ticket.refetch()}
+          retrying={ticket.isFetching}
+        />
       ) : null}
+
+      {error ? <ErrorAlert message={error} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
@@ -283,14 +289,7 @@ export function TicketDetailPage() {
                   />
                 </div>
 
-                {replyError ? (
-                  <div
-                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-                    role="alert"
-                  >
-                    {replyError}
-                  </div>
-                ) : null}
+                {replyError ? <ErrorAlert message={replyError} /> : null}
 
                 {replySent ? (
                   <p
@@ -317,7 +316,9 @@ export function TicketDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>Manage</CardTitle>
-              <CardDescription>Change how this ticket is classified and who owns it.</CardDescription>
+              <CardDescription>
+                Change how this ticket is classified and who owns it.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex flex-col gap-4">
@@ -326,7 +327,9 @@ export function TicketDetailPage() {
                   <NativeSelect
                     id="detail-status"
                     value={data.status}
-                    onChange={(event) => update.mutate({ status: event.target.value as TicketStatus })}
+                    onChange={(event) =>
+                      update.mutate({ status: event.target.value as TicketStatus })
+                    }
                   >
                     {TICKET_STATUSES.map((status) => (
                       <option key={status} value={status}>
@@ -396,18 +399,25 @@ export function TicketDetailPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <SuggestionPanel
-                suggestions={suggestions.data?.suggestions ?? []}
-                articles={articles.data?.articles ?? []}
-                generating={generateSuggestion.isPending}
-                sending={sendSuggestion.isPending}
-                saving={saveSuggestion.isPending}
-                onGenerate={() => generateSuggestion.mutate()}
-                onSave={(suggestionId, body) => saveSuggestion.mutate({ suggestionId, body })}
-                onSend={(suggestionId, body) => sendSuggestion.mutate({ suggestionId, body })}
-                onDiscard={(suggestionId) => discardSuggestion.mutate(suggestionId)}
-                error={suggestionError}
-              />
+              {suggestions.isError && !suggestions.data ? (
+                <ErrorAlert
+                  message={`Could not load suggested replies. ${userMessage(suggestions.error, '')}`}
+                  onRetry={() => void suggestions.refetch()}
+                  retrying={suggestions.isFetching}
+                />
+              ) : (
+                <SuggestionPanel
+                  suggestions={suggestions.data?.suggestions ?? []}
+                  generating={generateSuggestion.isPending}
+                  sending={sendSuggestion.isPending}
+                  saving={saveSuggestion.isPending}
+                  onGenerate={() => generateSuggestion.mutate()}
+                  onSave={(suggestionId, body) => saveSuggestion.mutate({ suggestionId, body })}
+                  onSend={(suggestionId, body) => sendSuggestion.mutate({ suggestionId, body })}
+                  onDiscard={(suggestionId) => discardSuggestion.mutate(suggestionId)}
+                  error={suggestionError}
+                />
+              )}
             </CardContent>
           </Card>
         </div>

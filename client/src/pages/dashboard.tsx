@@ -13,6 +13,8 @@ import {
 } from '../components/ui/card.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import { PageHeader } from '../components/page-header.tsx';
+import { ErrorAlert } from '../components/error-alert.tsx';
+import { userMessage } from '../lib/errors.ts';
 
 const RANGES = [
   { days: 7, label: '7 days' },
@@ -57,157 +59,161 @@ export function DashboardPage() {
       />
 
       {stats.isError ? (
-        <div
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
-          Could not load the dashboard figures.
-        </div>
+        <ErrorAlert
+          message={`Could not load the dashboard figures. ${userMessage(stats.error, '')}`}
+          onRetry={() => void stats.refetch()}
+          retrying={stats.isFetching}
+        />
       ) : null}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          icon={Inbox}
-          label="Tickets"
-          value={stats.isPending ? null : (data?.total ?? 0)}
-          testId="stat-total"
-          footer={stats.isPending ? null : `Created in the last ${days} days.`}
-        />
+      {/* With no figures at all, zeros would read as real numbers. */}
+      {stats.isError && !data ? null : (
+        <>
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              icon={Inbox}
+              label="Tickets"
+              value={stats.isPending ? null : (data?.total ?? 0)}
+              testId="stat-total"
+              footer={stats.isPending ? null : `Created in the last ${days} days.`}
+            />
 
-        <StatCard
-          icon={Clock}
-          label="Average response"
-          value={stats.isPending ? null : formatHours(data?.responseTime.averageHours)}
-          testId="stat-response-time"
-          footer={
-            stats.isPending
-              ? null
-              : data
-                ? `Across ${data.responseTime.resolvedCount} closed tickets.`
-                : null
-          }
-        />
+            <StatCard
+              icon={Clock}
+              label="Average response"
+              value={stats.isPending ? null : formatHours(data?.responseTime.averageHours)}
+              testId="stat-response-time"
+              footer={
+                stats.isPending
+                  ? null
+                  : data
+                    ? `Across ${data.responseTime.resolvedCount} closed tickets.`
+                    : null
+              }
+            />
 
-        <StatCard
-          icon={Sparkles}
-          label="Suggested replies"
-          value={stats.isPending ? null : (data?.suggestions.total ?? 0)}
-          testId="stat-suggestions"
-          footer={
-            stats.isPending
-              ? null
-              : data
-                ? `${data.suggestions.sent} sent, ${data.suggestions.discarded} discarded.`
-                : null
-          }
-        />
+            <StatCard
+              icon={Sparkles}
+              label="Suggested replies"
+              value={stats.isPending ? null : (data?.suggestions.total ?? 0)}
+              testId="stat-suggestions"
+              footer={
+                stats.isPending
+                  ? null
+                  : data
+                    ? `${data.suggestions.sent} sent, ${data.suggestions.discarded} discarded.`
+                    : null
+              }
+            />
 
-        <StatCard
-          icon={MessageSquare}
-          label="Sent unchanged"
-          value={
-            stats.isPending
-              ? null
-              : percentage(data?.suggestions.sentUnchanged, data?.suggestions.sent)
-          }
-          testId="stat-sent-unchanged"
-          footer={
-            stats.isPending
-              ? null
-              : data
-                ? `${data.suggestions.unanswered} drafts were not answerable.`
-                : null
-          }
-        />
-      </section>
+            <StatCard
+              icon={MessageSquare}
+              label="Sent unchanged"
+              value={
+                stats.isPending
+                  ? null
+                  : percentage(data?.suggestions.sentUnchanged, data?.suggestions.sent)
+              }
+              testId="stat-sent-unchanged"
+              footer={
+                stats.isPending
+                  ? null
+                  : data
+                    ? `${data.suggestions.unanswered} drafts were not answerable.`
+                    : null
+              }
+            />
+          </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Tickets by status</CardTitle>
-            <CardDescription>
-              Each figure links to the ticket list filtered the same way.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-col gap-2">
-              {stats.isPending
-                ? [0, 1, 2].map((key) => (
-                    <li key={key}>
-                      <Skeleton className="h-10 w-full rounded-lg" />
+          <section className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Tickets by status</CardTitle>
+                <CardDescription>
+                  Each figure links to the ticket list filtered the same way.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col gap-2">
+                  {stats.isPending
+                    ? [0, 1, 2].map((key) => (
+                        <li key={key}>
+                          <Skeleton className="h-10 w-full rounded-lg" />
+                        </li>
+                      ))
+                    : null}
+                  {(data?.statuses ?? []).map((entry) => (
+                    <li key={entry.status}>
+                      <Link
+                        to={ticketListLink({ status: entry.status })}
+                        className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
+                        data-testid={`status-${entry.status}`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <StatusDot status={entry.status} />
+                          {entry.status}
+                        </span>
+                        <span className="flex items-center gap-1.5 font-semibold tabular-nums">
+                          {entry.count}
+                          <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                        </span>
+                      </Link>
                     </li>
-                  ))
-                : null}
-              {(data?.statuses ?? []).map((entry) => (
-                <li key={entry.status}>
-                  <Link
-                    to={ticketListLink({ status: entry.status })}
-                    className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
-                    data-testid={`status-${entry.status}`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <StatusDot status={entry.status} />
-                      {entry.status}
-                    </span>
-                    <span className="flex items-center gap-1.5 font-semibold tabular-nums">
-                      {entry.count}
-                      <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Tickets by category</CardTitle>
-            <CardDescription>
-              The category an agent chose, or the one the AI suggested when no agent has chosen.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-col gap-2">
-              {stats.isPending
-                ? [0, 1, 2].map((key) => (
-                    <li key={key}>
-                      <Skeleton className="h-10 w-full rounded-lg" />
+            <Card>
+              <CardHeader>
+                <CardTitle>Tickets by category</CardTitle>
+                <CardDescription>
+                  The category an agent chose, or the one the AI suggested when no agent has chosen.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col gap-2">
+                  {stats.isPending
+                    ? [0, 1, 2].map((key) => (
+                        <li key={key}>
+                          <Skeleton className="h-10 w-full rounded-lg" />
+                        </li>
+                      ))
+                    : null}
+                  {(data?.categories ?? []).map((entry) => (
+                    <li key={entry.category}>
+                      <Link
+                        to={ticketListLink({ category: entry.category })}
+                        className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
+                        data-testid={`category-${entry.category}`}
+                      >
+                        <span>{entry.category}</span>
+                        <span className="flex items-center gap-1.5 font-semibold tabular-nums">
+                          {entry.count}
+                          <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                        </span>
+                      </Link>
                     </li>
-                  ))
-                : null}
-              {(data?.categories ?? []).map((entry) => (
-                <li key={entry.category}>
-                  <Link
-                    to={ticketListLink({ category: entry.category })}
-                    className="group flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-accent"
-                    data-testid={`category-${entry.category}`}
-                  >
-                    <span>{entry.category}</span>
-                    <span className="flex items-center gap-1.5 font-semibold tabular-nums">
-                      {entry.count}
-                      <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-              {data && data.categories[0]!.unclassified > 0 ? (
-                <li>
-                  <Link
-                    to={ticketListLink({})}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent"
-                  >
-                    <span>Not categorised yet</span>
-                    <span className="font-semibold tabular-nums">
-                      {data.categories[0]!.unclassified}
-                    </span>
-                  </Link>
-                </li>
-              ) : null}
-            </ul>
-          </CardContent>
-        </Card>
-      </section>
+                  ))}
+                  {data && data.categories[0]!.unclassified > 0 ? (
+                    <li>
+                      <Link
+                        to={ticketListLink({})}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent"
+                      >
+                        <span>Not categorised yet</span>
+                        <span className="font-semibold tabular-nums">
+                          {data.categories[0]!.unclassified}
+                        </span>
+                      </Link>
+                    </li>
+                  ) : null}
+                </ul>
+              </CardContent>
+            </Card>
+          </section>
+        </>
+      )}
     </div>
   );
 }

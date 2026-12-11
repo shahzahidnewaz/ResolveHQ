@@ -9,6 +9,7 @@ const app = createApp();
 const password = 'test-password-123';
 const run = Date.now();
 const adminEmail = `suggestions-admin-${run}@example.com`;
+const agentEmail = `suggestions-agent-${run}@example.com`;
 
 let adminCookie: string[] = [];
 const ticketIds: string[] = [];
@@ -80,12 +81,16 @@ beforeAll(async () => {
   });
 
   adminCookie = await signIn(adminEmail);
+
+  await auth.api.createUser({
+    body: { email: agentEmail, password, name: 'Suggestions Agent', role: 'agent' },
+  });
 });
 
 afterAll(async () => {
   await prisma.replySuggestion.deleteMany({ where: { id: { in: suggestionIds } } });
   await prisma.ticket.deleteMany({ where: { id: { in: ticketIds } } });
-  await prisma.user.deleteMany({ where: { email: adminEmail } });
+  await prisma.user.deleteMany({ where: { email: { in: [adminEmail, agentEmail] } } });
   await stopBoss();
   await prisma.$disconnect();
 });
@@ -247,6 +252,58 @@ describe('suggestion API', () => {
 
     expect(messages.length).toBe(1);
     expect(messages[0]!.body).toBe(suggestion.body);
+  });
+
+  it('refuses to send a suggestion a second time', async () => {
+    const suggestion = await createSuggestion();
+    const send = () =>
+      request(app)
+        .post(`/api/suggestions/${suggestion.id}/send`)
+        .set('Cookie', adminCookie)
+        .send({ body: suggestion.body });
+
+    expect((await send()).status).toBe(202);
+
+    const second = await send();
+
+    expect(second.status).toBe(400);
+    expect(sentJobs.filter((job) => job.ticketId === suggestion.ticketId)).toHaveLength(1);
+  });
+
+  it('sends one email when two requests arrive at the same moment', async () => {
+    const suggestion = await createSuggestion();
+    const send = () =>
+      request(app)
+        .post(`/api/suggestions/${suggestion.id}/send`)
+        .set('Cookie', adminCookie)
+        .send({ body: suggestion.body });
+
+    const responses = await Promise.all([send(), send()]);
+
+    expect(responses.map((response) => response.status).toSorted()).toEqual([202, 400]);
+
+    const messages = await prisma.message.findMany({
+      where: { ticketId: suggestion.ticketId, direction: 'outbound' },
+    });
+    expect(messages).toHaveLength(1);
+  });
+
+  it('gives an agent the titles of the cited articles', async () => {
+    const article = await prisma.knowledgeArticle.findFirstOrThrow();
+    const suggestion = await createSuggestion();
+    await prisma.replySuggestion.update({
+      where: { id: suggestion.id },
+      data: { citedArticleIds: [article.id, 'deleted-article'] },
+    });
+
+    const response = await request(app)
+      .get(`/api/tickets/${suggestion.ticketId}/suggestions`)
+      .set('Cookie', await signIn(agentEmail));
+
+    expect(response.status).toBe(200);
+    expect(response.body.suggestions[0].citedArticles).toEqual([
+      { id: article.id, title: article.title },
+    ]);
   });
 
   it('refuses to send a suggestion that has been discarded', async () => {

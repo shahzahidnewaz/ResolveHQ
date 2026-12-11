@@ -145,6 +145,46 @@ describe('send email worker', () => {
     expect(ticket.events.some((event) => event.type === 'reply.sent')).toBe(false);
   });
 
+  it('does not resend the rest of a batch when one send throws', async () => {
+    const sent: string[] = [];
+    const send: SendEmailSender = async (email) => {
+      if (email.textBody === 'This one throws.') throw new Error('unexpected');
+      sent.push(email.textBody);
+      return { ok: true, messageId: 'postmark-beside-a-throw' };
+    };
+
+    const queue = await makeQueue();
+    const throwing = await createOutboundMessage('This one throws.');
+    const healthy = await createOutboundMessage('This one is fine.');
+
+    for (const [message, body] of [
+      [throwing, 'This one throws.'],
+      [healthy, 'This one is fine.'],
+    ] as const) {
+      await boss.send(
+        queue,
+        {
+          ticketId: message.ticketId,
+          messageId: message.id,
+          to: 'student@example.com',
+          subject: 'Re: Worker ticket',
+          body,
+        },
+        { retryLimit: 2, retryDelay: 1, retryBackoff: false },
+      );
+    }
+
+    registerSendEmailWorker(boss, send, queue);
+
+    await waitFor(async () => {
+      const stored = await prisma.message.findUniqueOrThrow({ where: { id: healthy.id } });
+      return stored.postmarkMessageId === 'postmark-beside-a-throw';
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+
+    expect(sent).toEqual(['This one is fine.']);
+  });
+
   it('retries a failed send instead of dropping it', async () => {
     let attempts = 0;
     const send: SendEmailSender = async () => {

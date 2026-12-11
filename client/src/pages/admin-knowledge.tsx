@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { ApiError, knowledgeApi, type KnowledgeArticle } from '../lib/api.ts';
+import { knowledgeApi, type KnowledgeArticle } from '../lib/api.ts';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
@@ -15,6 +15,8 @@ import { Label } from '../components/ui/label.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
 import { PageHeader } from '../components/page-header.tsx';
+import { ErrorAlert } from '../components/error-alert.tsx';
+import { userMessage } from '../lib/errors.ts';
 
 export function AdminKnowledgePage() {
   const queryClient = useQueryClient();
@@ -42,7 +44,8 @@ export function AdminKnowledgePage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not create the article.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not create the article.'));
     },
   });
 
@@ -59,7 +62,8 @@ export function AdminKnowledgePage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not update the article.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not update the article.'));
     },
   });
 
@@ -72,7 +76,8 @@ export function AdminKnowledgePage() {
       await invalidate();
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not delete the article.');
+      setNotice(null);
+      setError(userMessage(cause, 'Could not delete the article.'));
     },
   });
 
@@ -98,14 +103,7 @@ export function AdminKnowledgePage() {
           {notice}
         </div>
       ) : null}
-      {error ? (
-        <div
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
-          {error}
-        </div>
-      ) : null}
+      {error ? <ErrorAlert message={error} /> : null}
 
       {creating ? (
         <Card className="border-primary/30">
@@ -148,7 +146,11 @@ export function AdminKnowledgePage() {
             <div className="flex flex-col gap-1">
               <CardTitle>Articles</CardTitle>
               <CardDescription>
-                {articles.data ? `${articles.data.total} article(s)` : 'Loading…'}
+                {articles.data
+                  ? `${articles.data.total} article(s)`
+                  : articles.isError
+                    ? null
+                    : 'Loading…'}
               </CardDescription>
             </div>
             <div className="relative w-full sm:w-64">
@@ -172,12 +174,11 @@ export function AdminKnowledgePage() {
             </div>
           ) : null}
           {articles.isError ? (
-            <div
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-              role="alert"
-            >
-              Could not load articles.
-            </div>
+            <ErrorAlert
+              message={`Could not load articles. ${userMessage(articles.error, '')}`}
+              onRetry={() => void articles.refetch()}
+              retrying={articles.isFetching}
+            />
           ) : null}
           {articles.data && articles.data.articles.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-12 text-center">

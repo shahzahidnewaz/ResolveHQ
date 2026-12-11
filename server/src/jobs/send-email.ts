@@ -3,6 +3,7 @@ import { prisma } from '../db/prisma.ts';
 import { logger } from '../config/logger.ts';
 import { JOB_QUEUES } from './boss.ts';
 import { sendViaPostmark } from '../email/send.ts';
+import { describeError } from '../config/describe-error.ts';
 
 type SendEmailJob = {
   ticketId: string;
@@ -43,7 +44,15 @@ export function registerSendEmailWorker(
     for (const job of jobs) {
       const { ticketId, messageId, to, subject, body } = job.data;
 
-      const result = await send({ to, subject, textBody: body });
+      // One job that throws must not fail the batch: the others would be sent again.
+      let result: Awaited<ReturnType<SendEmailSender>>;
+      try {
+        result = await send({ to, subject, textBody: body });
+      } catch (error) {
+        logger.error('sending the reply threw', { ticketId, messageId, ...describeError(error) });
+        results.push({ id: job.id, status: 'failed' as const, output: 'the sender threw' });
+        continue;
+      }
 
       if (!result.ok) {
         logger.error('sending the reply failed', {
@@ -55,25 +64,35 @@ export function registerSendEmailWorker(
         continue;
       }
 
-      await prisma.ticket.update({
-        where: { id: ticketId },
-        data: {
-          messages: {
-            updateMany: {
-              where: { id: messageId },
-              data: { postmarkMessageId: result.messageId ?? null },
+      try {
+        await prisma.ticket.update({
+          where: { id: ticketId },
+          data: {
+            messages: {
+              updateMany: {
+                where: { id: messageId },
+                data: { postmarkMessageId: result.messageId ?? null },
+              },
+            },
+            events: {
+              create: {
+                type: 'reply.sent',
+                metadata: { messageId, postmarkMessageId: result.messageId ?? null },
+              },
             },
           },
-          events: {
-            create: {
-              type: 'reply.sent',
-              metadata: { messageId, postmarkMessageId: result.messageId ?? null },
-            },
-          },
-        },
-      });
+        });
+        logger.info('reply sent', { ticketId, messageId });
+      } catch (error) {
+        // The email has left, so retrying the job would send it a second time.
+        logger.error('the reply was sent but could not be recorded', {
+          ticketId,
+          messageId,
+          postmarkMessageId: result.messageId ?? null,
+          ...describeError(error),
+        });
+      }
 
-      logger.info('reply sent', { ticketId, messageId });
       results.push({ id: job.id, status: 'completed' as const });
     }
 

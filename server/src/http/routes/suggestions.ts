@@ -55,11 +55,12 @@ type SuggestionResponse = {
   status: string;
   answerable: boolean;
   citedArticleIds: string[];
+  citedArticles: { id: string; title: string }[];
   createdAt: string;
   updatedAt: string;
 };
 
-function toSuggestion(suggestion: {
+type SuggestionRecord = {
   id: string;
   ticketId: string;
   body: string;
@@ -68,17 +69,37 @@ function toSuggestion(suggestion: {
   citedArticleIds: string[];
   createdAt: Date;
   updatedAt: Date;
-}): SuggestionResponse {
-  return {
+};
+
+// Agents cannot read the knowledge base API, so the cited titles travel with the suggestion.
+async function toSuggestions(suggestions: SuggestionRecord[]): Promise<SuggestionResponse[]> {
+  const ids = [...new Set(suggestions.flatMap((suggestion) => suggestion.citedArticleIds))];
+  const articles =
+    ids.length > 0
+      ? await prisma.knowledgeArticle.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, title: true },
+        })
+      : [];
+  const byId = new Map(articles.map((article) => [article.id, article]));
+
+  return suggestions.map((suggestion) => ({
     id: suggestion.id,
     ticketId: suggestion.ticketId,
     body: suggestion.body,
     status: suggestion.status,
     answerable: suggestion.answerable,
     citedArticleIds: suggestion.citedArticleIds,
+    // An article deleted since the draft was written has no title to show.
+    citedArticles: suggestion.citedArticleIds.flatMap((id) => byId.get(id) ?? []),
     createdAt: suggestion.createdAt.toISOString(),
     updatedAt: suggestion.updatedAt.toISOString(),
-  };
+  }));
+}
+
+async function toSuggestion(suggestion: SuggestionRecord): Promise<SuggestionResponse> {
+  const [response] = await toSuggestions([suggestion]);
+  return response!;
 }
 
 async function findSuggestion(suggestionId: string) {
@@ -144,7 +165,7 @@ ticketSuggestionsRouter.post(
         },
       });
 
-      res.status(201).json({ suggestion: toSuggestion(created) });
+      res.status(201).json({ suggestion: await toSuggestion(created) });
     } catch (error) {
       next(error);
     }
@@ -160,7 +181,7 @@ ticketSuggestionsRouter.get('/:ticketId/suggestions', async (req, res, next) => 
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json({ suggestions: suggestions.map(toSuggestion) });
+    res.json({ suggestions: await toSuggestions(suggestions) });
   } catch (error) {
     next(error);
   }
@@ -198,7 +219,7 @@ suggestionsRouter.patch('/:suggestionId', async (req, res, next) => {
       },
     });
 
-    res.json({ suggestion: toSuggestion(updated) });
+    res.json({ suggestion: await toSuggestion(updated) });
   } catch (error) {
     next(error);
   }
@@ -210,6 +231,10 @@ suggestionsRouter.post('/:suggestionId/send', sendLimiter, async (req, res, next
     const body = sendBodySchema.parse(req.body);
 
     const existing = await findSuggestion(suggestionId);
+
+    if (existing.status === SuggestionStatus.sent) {
+      throw AppError.badRequest('This suggestion has already been sent');
+    }
 
     if (existing.status === SuggestionStatus.discarded) {
       throw AppError.badRequest('This suggestion has been discarded');
@@ -223,6 +248,20 @@ suggestionsRouter.post('/:suggestionId/send', sendLimiter, async (req, res, next
     const sentUnchanged = body.body === existing.body;
 
     const messageId = await prisma.$transaction(async (tx) => {
+      // Two requests can both pass the checks above. Only one can move the row to
+      // sent, and the other stops here before an email is queued.
+      const claimed = await tx.replySuggestion.updateMany({
+        where: {
+          id: suggestionId,
+          status: { in: [SuggestionStatus.pending, SuggestionStatus.edited] },
+        },
+        data: { body: body.body, status: SuggestionStatus.sent },
+      });
+
+      if (claimed.count === 0) {
+        throw AppError.badRequest('This suggestion has already been sent or discarded');
+      }
+
       const message = await tx.message.create({
         data: {
           ticketId: existing.ticketId,
@@ -250,12 +289,8 @@ suggestionsRouter.post('/:suggestionId/send', sendLimiter, async (req, res, next
       return message.id;
     });
 
-    const updated = await prisma.replySuggestion.update({
+    const updated = await prisma.replySuggestion.findUniqueOrThrow({
       where: { id: suggestionId },
-      data: {
-        body: body.body,
-        status: SuggestionStatus.sent,
-      },
     });
 
     await prisma.ticketEvent.create({
@@ -277,7 +312,9 @@ suggestionsRouter.post('/:suggestionId/send', sendLimiter, async (req, res, next
       sentUnchanged,
     });
 
-    res.status(202).json({ suggestion: toSuggestion(updated), messageId, status: 'queued' });
+    res
+      .status(202)
+      .json({ suggestion: await toSuggestion(updated), messageId, status: 'queued' });
   } catch (error) {
     next(error);
   }
@@ -307,7 +344,7 @@ suggestionsRouter.post('/:suggestionId/discard', async (req, res, next) => {
       },
     });
 
-    res.json({ suggestion: toSuggestion(updated) });
+    res.json({ suggestion: await toSuggestion(updated) });
   } catch (error) {
     next(error);
   }

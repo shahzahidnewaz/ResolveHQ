@@ -1,50 +1,55 @@
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly fieldErrors?: Record<string, string[]>;
+import { ApiError, toResponseError, toTransportError } from './errors.ts';
 
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    fieldErrors?: Record<string, string[]>,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.fieldErrors = fieldErrors;
+export { ApiError };
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+// Drafting a reply waits on Claude, which the server allows to retry.
+const SUGGESTION_TIMEOUT_MS = 200_000;
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<T> {
+  let response: Response;
+  let text: string;
+
+  try {
+    response = await fetch(path, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(timeoutMs),
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...init?.headers,
+      },
+    });
+    text = response.status === 204 ? '' : await response.text();
+  } catch (cause) {
+    throw toTransportError(cause);
   }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...init?.headers,
-    },
-    ...init,
-  });
 
   if (response.status === 204) {
     return undefined as T;
   }
 
-  const payload = await response.json().catch(() => null);
+  let payload: unknown = null;
+  let parsed = true;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    parsed = false;
+  }
 
   if (!response.ok) {
-    const error = (
-      payload as {
-        error?: { code?: string; message?: string; fieldErrors?: Record<string, string[]> };
-      }
-    )?.error;
+    throw toResponseError(response.status, payload);
+  }
 
+  if (!parsed) {
     throw new ApiError(
       response.status,
-      error?.code ?? 'unknown_error',
-      error?.message ?? `Request failed with status ${response.status}`,
-      error?.fieldErrors,
+      'invalid_response',
+      'The server sent a response the app could not read.',
     );
   }
 
@@ -182,6 +187,7 @@ export type ReplySuggestion = {
   status: SuggestionStatus;
   answerable: boolean;
   citedArticleIds: string[];
+  citedArticles: { id: string; title: string }[];
   createdAt: string;
   updatedAt: string;
 };
@@ -196,6 +202,7 @@ export const suggestionsApi = {
     request<{ suggestion: ReplySuggestion }>(
       `/api/tickets/${encodeURIComponent(ticketId)}/suggestions`,
       { method: 'POST', body: JSON.stringify({}) },
+      SUGGESTION_TIMEOUT_MS,
     ),
 
   edit: (suggestionId: string, body: { body: string }) =>
