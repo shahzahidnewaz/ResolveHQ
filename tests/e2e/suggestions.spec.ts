@@ -140,7 +140,8 @@ test.describe('the suggested reply on a ticket', () => {
     await textarea.fill('An edited reply written by an agent.');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
-    await expect(page.getByText('edited')).toBeVisible({ timeout: 10_000 });
+    // Exact, so the draft text ("An edited reply...") cannot satisfy it before the save lands.
+    await expect(page.getByText('edited', { exact: true })).toBeVisible({ timeout: 10_000 });
 
     const listed = await request.get(`/api/tickets/${created.ticket.id}/suggestions`, {
       headers: { Cookie: apiCookie },
